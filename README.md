@@ -118,10 +118,10 @@ WiFi 采用 `gps流转/LaneNav` 的结构：
 
 ### 1. 安装
 
-从 [Releases](release) 下载：
+从 [Releases](https://github.com/ml3595541/phonehud/releases/tag/v1.7.4) 下载：
 
-- `release/PhoneHUD-1.7.4.apk` → 手机
-- `release/CarBridge-1.7.4.apk` → 车机
+- [PhoneHUD-1.7.4.apk](https://github.com/ml3595541/phonehud/releases/download/v1.7.4/PhoneHUD-1.7.4.apk) → 手机
+- [CarBridge-1.7.4.apk](https://github.com/ml3595541/phonehud/releases/download/v1.7.4/CarBridge-1.7.4.apk) → 车机
 
 或：
 
