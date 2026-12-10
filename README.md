@@ -122,6 +122,7 @@ WiFi 采用 `gps流转/LaneNav` 的结构：
 
 - [PhoneHUD-2.0.0.apk](https://github.com/ml3595541/phonehud/releases/download/v2.0.0/PhoneHUD-2.0.0.apk) → 手机
 - [CarBridge-2.0.0.apk](https://github.com/ml3595541/phonehud/releases/download/v2.0.0/CarBridge-2.0.0.apk) → 车机
+- [正式版打包下载](https://github.com/ml3595541/phonehud/releases/download/v2.0.0/PhoneHUD-2.0.0-official.zip)（两个 APK + 使用说明）
 
 或：
 
