@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#04070b">
+<title>Phone HUD · 手机抬头显示</title>
+<style>
+  :root{
+    --bg:#04070b; --white:#ecf6ff; --cyan:#3ae2ff; --muted:#7e94a8; --dim:#586c80;
+    --green:#00d678; --amber:#ffba28; --red:#ff4a42;
+    --sans:-apple-system,BlinkMacSystemFont,"SF Pro Display","Helvetica Neue","Segoe UI",Roboto,
+           "PingFang SC","Noto Sans SC","Microsoft YaHei",sans-serif;
+    --mono:"SF Mono",ui-monospace,"Roboto Mono","DejaVu Sans Mono",monospace;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;background:var(--bg);overflow:hidden}
+  body{font-family:var(--sans);color:var(--white)}
+
+  #app{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#000}
+  #stage{position:relative;width:2400px;height:1080px;transform-origin:center center;background:var(--bg)}
+  #hud{display:block;width:2400px;height:1080px;transition:transform .35s cubic-bezier(.2,.8,.2,1);
+       transform-box:view-box;transform-origin:center}
+  #hud.mirrored{transform:scaleX(-1)}
+
+  text{font-family:var(--sans)}
+  .mono{font-family:var(--mono)}
+  .tnum{font-variant-numeric:tabular-nums;font-feature-settings:"tnum" 1}
+
+  #controls{
+    position:fixed;left:50%;bottom:22px;transform:translateX(-50%) translateY(0);
+    display:flex;gap:8px;align-items:center;padding:8px;border-radius:999px;
+    background:rgba(12,18,26,.86);border:1px solid rgba(90,140,170,.25);
+    backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+    box-shadow:0 8px 30px rgba(0,0,0,.55);z-index:10;
+    transition:opacity .35s ease,transform .35s ease;
+  }
+  #controls.hide{opacity:0;pointer-events:none;transform:translateX(-50%) translateY(14px)}
+  #controls button{
+    appearance:none;border:0;border-radius:999px;padding:10px 16px;font-size:14px;
+    font-weight:600;color:#cfe6f4;background:rgba(255,255,255,.06);cursor:pointer;
+    font-family:var(--sans);transition:background .15s,color .15s;white-space:nowrap;
+  }
+  #controls button:hover{background:rgba(58,226,255,.14);color:#fff}
+  #controls button:active{transform:scale(.97)}
+  #controls button.on{background:rgba(58,226,255,.22);color:#fff}
+  #controls .sep{width:1px;height:22px;background:rgba(255,255,255,.12);margin:0 2px}
+  #controls .hint{font-size:12px;color:#5f7488;padding:0 10px 0 6px;letter-spacing:.04em}
+
+  #rotate{
+    position:fixed;inset:0;display:none;align-items:center;justify-content:center;
+    flex-direction:column;gap:14px;background:#04070b;z-index:20;text-align:center;padding:32px;
+  }
+  #rotate .ph{width:54px;height:92px;border:2px solid rgba(58,226,255,.5);border-radius:10px;
+    transform:rotate(90deg);position:relative;margin-bottom:10px}
+  #rotate .ph:after{content:"";position:absolute;left:50%;bottom:6px;width:14px;height:2px;
+    background:rgba(58,226,255,.6);transform:translateX(-50%)}
+  #rotate h2{margin:0;font-size:17px;font-weight:600;letter-spacing:.06em}
+  #rotate p{margin:0;font-size:13px;color:#647a8e;line-height:1.6}
+  @media (orientation:portrait) and (max-width:900px){
+    #rotate{display:flex}
+    #controls{display:none}
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="stage">
+    <svg id="hud" viewBox="0 0 2400 1080" xmlns="http://www.w3.org/2000/svg" aria-label="HUD 抬头显示界面">
+      <defs>
+        <radialGradient id="glowLeft" cx="50%" cy="50%" r="50%">
+          <stop offset="0" stop-color="#1a546e" stop-opacity=".55"/>
+          <stop offset="1" stop-color="#1a546e" stop-opacity="0"/>
+        </radialGradient>
+        <radialGradient id="glowRight" cx="50%" cy="50%" r="50%">
+          <stop offset="0" stop-color="#126082" stop-opacity=".45"/>
+          <stop offset="1" stop-color="#126082" stop-opacity="0"/>
+        </radialGradient>
+        <radialGradient id="vig" cx="50%" cy="50%" r="86%">
+          <stop offset="58%" stop-color="#000" stop-opacity="0"/>
+          <stop offset="100%" stop-color="#000" stop-opacity=".62"/>
+        </radialGradient>
+        <pattern id="grid" width="120" height="120" patternUnits="userSpaceOnUse">
+          <path d="M120 0H0V120" fill="none" stroke="#5aa0be" stroke-opacity=".055" stroke-width="1"/>
+        </pattern>
+        <linearGradient id="divider" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#3ae2ff" stop-opacity="0"/>
+          <stop offset=".5" stop-color="#3ae2ff" stop-opacity=".3"/>
+          <stop offset="1" stop-color="#3ae2ff" stop-opacity="0"/>
+        </linearGradient>
+        <filter id="glowArrow" x="-60%" y="-60%" width="220%" height="220%">
+          <feGaussianBlur stdDeviation="20" result="b"/>
+          <feMerge>
+            <feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/>
+          </feMerge>
+        </filter>
+        <filter id="glowBig" x="-30%" y="-30%" width="160%" height="160%">
+          <feGaussianBlur stdDeviation="16" result="b"/>
+          <feMerge>
+            <feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/>
+          </feMerge>
+        </filter>
+        <filter id="glowSoft" x="-30%" y="-30%" width="160%" height="160%">
+          <feGaussianBlur stdDeviation="13" result="b"/>
+          <feMerge>
+            <feMergeNode in="b"/><feMergeNode in="SourceGraphic"/>
+          </feMerge>
+        </filter>
+        <clipPath id="barClip"><rect x="1102" y="836" width="1250" height="96" rx="12"/></clipPath>
+      </defs>
+
+      <!-- background -->
+      <rect width="2400" height="1080" fill="#04070b"/>
+      <ellipse cx="620" cy="540" rx="820" ry="820" fill="url(#glowLeft)"/>
+      <ellipse cx="1700" cy="300" rx="720" ry="720" fill="url(#glowRight)"/>
+      <rect width="2400" height="1080" fill="url(#grid)"/>
+
+      <!-- ============ top bar ============ -->
+      <g fill="none">
+        <polygon points="82,58 94,65 94,79 82,86 70,79 70,65" stroke="#3AE2FF" stroke-opacity=".75" stroke-width="2"/>
+        <polygon points="82,67 88,71 88,77 82,81 76,77 76,71" fill="#3AE2FF" fill-opacity=".9" stroke="none"/>
+      </g>
+      <text x="112" y="79" font-size="23" font-weight="700" letter-spacing="5.5" fill="#7e94a8">NIGHT HUD</text>
+
+      <text id="clock" x="1200" y="94" font-size="66" class="mono" text-anchor="middle" fill="#e2f0fa">21:47</text>
+
+      <text x="2038" y="79" font-size="21" font-weight="700" letter-spacing="3.5" fill="#586c80">GPS</text>
+      <text x="2106" y="80" font-size="25" class="mono" fill="#96acc0">12/9</text>
+      <g fill="none" stroke="#687c8e" stroke-width="2">
+        <rect x="2274" y="58" width="56" height="28" rx="6"/>
+        <rect x="2278" y="62" width="40" height="20" rx="3" fill="#6ed6ba" stroke="none" fill-opacity=".8"/>
+      </g>
+      <rect x="2332" y="67" width="5" height="10" fill="#687c8e"/>
+
+      <!-- divider -->
+      <rect x="1047" y="136" width="2" height="839" fill="url(#divider)"/>
+
+      <!-- ============ LEFT · speed ============ -->
+      <g>
+        <rect x="64" y="146" width="6" height="38" fill="#3AE2FF" fill-opacity=".9"/>
+        <text x="92" y="176" font-size="32" fill="#9cb2c4">车速</text>
+        <text x="166" y="176" font-size="21" font-weight="700" letter-spacing="5.4" fill="#566a7e">SPEED</text>
+
+        <text id="speedText" x="64" y="690" font-size="560" font-weight="700" class="tnum"
+              fill="#ecf6ff" filter="url(#glowBig)" letter-spacing="-6">72<tspan
+              id="speedUnit" font-size="46" font-weight="400" letter-spacing="0"
+              fill="#8ca4b8" dx="22">km/h</tspan></text>
+
+        <g id="ticks" stroke-linecap="butt"></g>
+        <text x="64" y="794" font-size="19" class="mono" fill="#46586a">0</text>
+        <text x="982" y="794" font-size="19" class="mono" text-anchor="end" fill="#46586a">200</text>
+
+        <g id="limitSign">
+          <circle cx="168" cy="898" r="80" fill="#0a0e14" stroke="#ff4a42" stroke-width="12" stroke-opacity=".9"/>
+          <circle cx="168" cy="898" r="63" fill="none" stroke="#fff" stroke-opacity=".1"/>
+          <text id="limitText" x="168" y="918" font-size="58" font-weight="700" text-anchor="middle" fill="#ecf6ff">80</text>
+        </g>
+        <text x="168" y="1010" font-size="21" text-anchor="middle" fill="#78909f">限速</text>
+
+        <g>
+          <text x="336" y="841" font-size="24" font-weight="700" letter-spacing="4.4" fill="#6e8496">里程</text>
+          <text x="336" y="920" font-size="66" class="mono" fill="#d8eaf6">12.4<tspan font-size="30" font-family="Helvetica, Arial, sans-serif" dx="10" fill="#7c92a4">km</tspan></text>
+          <text x="646" y="841" font-size="24" font-weight="700" letter-spacing="4.4" fill="#6e8496">用时</text>
+          <text x="646" y="920" font-size="66" class="mono" fill="#d8eaf6">00:26</text>
+        </g>
+      </g>
+
+      <!-- ============ RIGHT · incident banner ============ -->
+      <g id="incidentChip">
+        <rect x="1102" y="140" width="1250" height="94" rx="14" fill="#ffba28" fill-opacity=".08"
+              stroke="#ffba28" stroke-opacity=".45" stroke-width="2"/>
+        <polygon points="1158,166 1181,205 1135,205" fill="none" stroke="#ffba28" stroke-width="4" stroke-linejoin="round"/>
+        <line x1="1158" y1="179" x2="1158" y2="192" stroke="#ffba28" stroke-width="4"/>
+        <circle cx="1158" cy="198" r="2.2" fill="#ffba28"/>
+        <text id="incidentText" x="1208" y="199" font-size="34" fill="#ffc658">前方 1.2 km 事故 · 占用右侧车道</text>
+        <text x="2314" y="198" font-size="27" text-anchor="end" fill="#b89048">建议减速</text>
+      </g>
+
+      <!-- ============ RIGHT · turn ============ -->
+      <g id="arrow" filter="url(#glowArrow)" fill="none" stroke="#3AE2FF" stroke-width="40"
+         stroke-linecap="round" stroke-linejoin="round">
+        <path id="arrowPath" d="M1236 657 V405 H1362"/>
+        <polygon id="arrowHead" points="1505,405 1362,300 1362,510" fill="#3AE2FF" stroke="none"/>
+      </g>
+
+      <text id="distText" x="2352" y="436" font-size="220" font-weight="700" text-anchor="end"
+            class="tnum" fill="#ecf6ff" filter="url(#glowSoft)"><tspan id="distFront" font-size="42"
+            fill="#8298aa">前方</tspan><tspan id="distNum" dx="22">300</tspan><tspan
+            id="distUnit" font-size="84" font-weight="400" dx="18" fill="#8ca4b8">m</tspan></text>
+
+      <text id="instrText" x="2352" y="599" font-size="98" font-weight="700" text-anchor="end"
+            fill="#ecf6ff">右转<tspan id="roadText" dx="24" fill="#3AE2FF">中关村大街</tspan></text>
+
+      <text id="nextText" x="2352" y="681" font-size="37" text-anchor="end" fill="#7c92a4">然后 直行 2.1 km</text>
+
+      <line x1="1102" y1="726" x2="2352" y2="726" stroke="#345262" stroke-opacity=".45" stroke-width="2"/>
+
+      <text x="1102" y="793" font-size="21" font-weight="700" letter-spacing="6" fill="#788ea2">路况</text>
+      <text x="1160" y="793" font-size="19" font-weight="700" letter-spacing="4.4" fill="#485c6e">TRAFFIC</text>
+
+      <text id="etaText" x="2352" y="803" font-size="25" text-anchor="end" fill="#8496a8">剩余 <tspan
+            id="remainText">5.2</tspan> km · <tspan id="etaNum" font-size="60"
+            font-weight="700" fill="#ecf6ff">12</tspan><tspan font-size="27"
+            fill="#96aabc" dx="6">分钟</tspan></text>
+
+      <g id="trafficBar"></g>
+      <text x="1102" y="959" font-size="19" fill="#4e6276">起点</text>
+      <text x="2352" y="959" font-size="19" text-anchor="end" fill="#4e6276">终点</text>
+
+      <!-- corner brackets -->
+      <g stroke="#3AE2FF" stroke-opacity=".32" stroke-width="3" fill="none">
+        <path d="M46 124 V46 H124"/><path d="M2276 46 H2354 V124"/>
+        <path d="M46 956 V1034 H124"/><path d="M2276 1034 H2354 V956"/>
+      </g>
+
+      <rect width="2400" height="1080" fill="url(#vig)" pointer-events="none"/>
+    </svg>
+  </div>
+</div>
+
+<div id="rotate">
+  <div class="ph"></div>
+  <h2>请横屏使用</h2>
+  <p>HUD 为横屏投射设计，横放手机后放在仪表台上，<br>调高亮度即可在前挡风玻璃上看到倒影。</p>
+</div>
+
+<div id="controls">
+  <button id="btnMirror" title="M">镜像</button>
+  <button id="btnFull" title="F">全屏</button>
+  <div class="sep"></div>
+  <button id="btnNext">下一个路口</button>
+  <button id="btnRun" class="on">模拟行驶</button>
+  <div class="sep"></div>
+  <span class="hint">M 镜像 · F 全屏</span>
+</div>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const hud = $('hud');
+
+  /* ---------- data ---------- */
+  const ROUTE = [
+    { kind:'right', dist:300, unit:'m', road:'中关村大街', next:'然后 直行 2.1 km',
+      eta:12, remain:5.2, incident:'前方 1.2 km 事故 · 占用右侧车道', traffic:[3.1,1.4,0.7] },
+    { kind:'straight', dist:200, unit:'m', road:'京藏高速', next:'然后 靠右 1.2 km',
+      eta:26, remain:21, incident:'前方 5 km 区间测速 · 限速 100', traffic:[12.0,6.4,2.6] },
+    { kind:'left', dist:1200, unit:'km', road:'学清路', next:'然后 右转 800 m',
+      eta:18, remain:8.4, incident:'前方 3 km 施工 · 车道变窄', traffic:[1.2,3.4,3.8] },
+  ];
+
+  const state = {
+    speed: 72, limit: 80, idx: 0,
+    distance: ROUTE[0].dist, run: true, mirrored: false,
+  };
+
+  /* ---------- fit ---------- */
+  function fit(){
+    const s = Math.min(innerWidth / 2400, innerHeight / 1080);
+    document.getElementById('stage').style.transform = 'scale(' + s + ')';
+  }
+  addEventListener('resize', fit); fit();
+
+  /* ---------- arrow shapes ---------- */
+  const SHAPES = {
+    right: { path:'M1236 657 V405 H1362', head:'1505,405 1362,300 1362,510' },
+    left:  { path:'M1404 657 V405 H1278', head:'1135,405 1278,300 1278,510' },
+    straight:{ path:'M1320 657 V405', head:'1320,275 1169,430 1471,430' },
+  };
+
+  function setArrow(kind){
+    const s = SHAPES[kind] || SHAPES.straight;
+    $('arrowPath').setAttribute('d', s.path);
+    $('arrowHead').setAttribute('points', s.head);
+  }
+
+  /* ---------- speed ---------- */
+  function renderSpeed(){
+    const n = String(Math.round(state.speed));
+    $('speedText').firstChild.nodeValue = n;
+    $('speedText').setAttribute('font-size', n.length >= 3 ? '470' : '560');
+    const over = Math.round(state.speed) > state.limit;
+    $('speedText').setAttribute('fill', over ? '#ffb03a' : '#ecf6ff');
+    $('speedText').style.filter = over ? 'drop-shadow(0 0 34px rgba(255,150,40,.35))'
+                                       : 'drop-shadow(0 0 38px rgba(58,226,255,.22))';
+    let out = '';
+    const lit = Math.min(40, Math.round(state.speed / 5));
+    for (let i = 0; i <= 40; i++){
+      const x = 70 + i * 22.5;
+      const h = i % 5 === 0 ? 16 : 7;
+      const on = i <= lit;
+      out += `<line x1="${x}" y1="762" x2="${x}" y2="${762 - h}"
+              stroke="${on ? 'rgba(58,226,255,.5)' : 'rgba(74,94,112,.32)'}" stroke-width="2"/>`;
+    }
+    if (out !== renderSpeed._last){ $('ticks').innerHTML = out; renderSpeed._last = out; }
+  }
+  renderSpeed._last = '';
+
+  /* ---------- turn ---------- */
+  function renderTurn(){
+    const t = ROUTE[state.idx];
+    setArrow(t.kind);
+    const label = t.kind === 'right' ? '右转' : t.kind === 'left' ? '左转' : '直行';
+    $('instrText').firstChild.nodeValue = label;
+    $('roadText').textContent = t.road;
+    $('nextText').textContent = t.next;
+    $('incidentText').textContent = t.incident;
+
+    const d = state.distance;
+    const isKm = d >= 1000;
+    const txt = isKm ? (d / 1000).toFixed(1) : String(Math.round(d));
+    $('distNum').textContent = txt;
+    $('distNum').setAttribute('font-size', txt.length >= 4 ? '180' : '220');
+    $('distUnit').textContent = isKm ? 'km' : 'm';
+
+    $('remainText').textContent = t.remain;
+    $('etaNum').textContent = t.eta;
+    renderBar(t.traffic);
+  }
+
+  /* ---------- traffic bar ---------- */
+  function renderBar(vals){
+    const colors = ['#00d678','#ffba28','#ff4a42'];
+    const names = ['畅通','缓行','拥堵'];
+    const x0 = 1102, x1 = 2352, y0 = 836, y1 = 932, gap = 6;
+    const total = vals.reduce((a,b)=>a+b,0);
+    let x = x0, out = '';
+    out += `<rect x="${x0}" y="${y0}" width="${x1-x0}" height="${y1-y0}" rx="12"
+             fill="#0f151d" stroke="#2c4050" stroke-opacity=".75" stroke-width="2"/>`;
+    vals.forEach((v,i)=>{
+      const w = (x1 - x0 - gap*2) * v / total;
+      out += `<rect x="${x}" y="${y0}" width="${w}" height="${y1-y0}" rx="10"
+              fill="${colors[i]}" fill-opacity=".9"/>`;
+      x += w + gap;
+    });
+    out += `<g clip-path="url(#barClip)" stroke="#000" stroke-opacity=".07">`;
+    for (let xx = x0 + 26; xx < x1; xx += 26)
+      out += `<line x1="${xx}" y1="${y0+10}" x2="${xx}" y2="${y1-10}"/>`;
+    out += `</g>`;
+    x = x0;
+    vals.forEach((v,i)=>{
+      const w = (x1 - x0 - gap*2) * v / total;
+      const label = w > 300 ? `${names[i]} · ${v.toFixed(1)} km` : names[i];
+      out += `<text x="${x + w/2}" y="${y0 + 58}" font-size="28" text-anchor="middle"
+              fill="#081018">${label}</text>`;
+      x += w + gap;
+    });
+    $('trafficBar').innerHTML = out;
+  }
+
+  /* ---------- loop ---------- */
+  let last = performance.now();
+  function tick(now){
+    const dt = Math.min(0.1, (now - last) / 1000); last = now;
+    if (state.run){
+      const target = 72 + Math.sin(now / 9000) * 18;
+      state.speed += (target - state.speed) * Math.min(1, dt * 0.6);
+      state.distance -= state.speed / 3.6 * dt * 0.35;
+      if (state.distance < 30){
+        state.idx = (state.idx + 1) % ROUTE.length;
+        state.distance = ROUTE[state.idx].dist;
+        renderTurn();
+      }
+      renderSpeed();
+      const d = state.distance;
+      const isKm = d >= 1000;
+      $('distNum').textContent = isKm ? (d / 1000).toFixed(1) : String(Math.round(d));
+      $('distUnit').textContent = isKm ? 'km' : 'm';
+    }
+    requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+
+  /* ---------- clock ---------- */
+  function clock(){
+    const d = new Date();
+    $('clock').textContent = String(d.getHours()).padStart(2,'0') + ':' +
+                             String(d.getMinutes()).padStart(2,'0');
+  }
+  clock(); setInterval(clock, 15000);
+
+  /* ---------- controls ---------- */
+  const controls = $('controls');
+  let hideTimer;
+  function poke(){
+    controls.classList.remove('hide');
+    clearTimeout(hideTimer);
+    hideTimer = setTimeout(()=>controls.classList.add('hide'), 3200);
+  }
+  addEventListener('pointermove', poke);
+  addEventListener('pointerdown', poke);
+  addEventListener('keydown', (e)=>{
+    if (e.key === 'm' || e.key === 'M') toggleMirror();
+    if (e.key === 'f' || e.key === 'F') toggleFull();
+    if (e.key === 'ArrowRight') nextTurn();
+  });
+  function toggleMirror(){
+    state.mirrored = !state.mirrored;
+    hud.classList.toggle('mirrored', state.mirrored);
+    $('btnMirror').classList.toggle('on', state.mirrored);
+  }
+  function toggleFull(){
+    if (!document.fullscreenElement) document.documentElement.requestFullscreen?.();
+    else document.exitFullscreen?.();
+  }
+  function nextTurn(){
+    state.idx = (state.idx + 1) % ROUTE.length;
+    state.distance = ROUTE[state.idx].dist;
+    renderTurn();
+  }
+  $('btnMirror').onclick = toggleMirror;
+  $('btnFull').onclick = toggleFull;
+  $('btnNext').onclick = nextTurn;
+  $('btnRun').onclick = () => {
+    state.run = !state.run;
+    $('btnRun').classList.toggle('on', state.run);
+    $('btnRun').textContent = state.run ? '模拟行驶' : '已暂停';
+  };
+
+  /* ---------- init ---------- */
+  renderSpeed(); renderTurn(); clock(); poke();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,30 @@
+# ---- secrets / signing ----
+**/sign/*.p12
+**/sign/*.jks
+**/sign/*.keystore
+*.p12
+*.jks
+*.keystore
+
+# ---- Amap copyrighted material / reverse engineering ----
+/AmapRepack/
+/高德地图-*.apk
+/高德导航数据接入可行性.md
+
+# ---- build outputs / local history ----
+/App/build/
+/App/out/
+/CarBridge/build/
+/CarBridge/out/
+/versions/
+*.idsig
+
+# ---- APKs: only release/ is tracked ----
+*.apk
+!release/*.apk
+
+# ---- python / OS ----
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db

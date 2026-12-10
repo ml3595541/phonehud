@@ -1,0 +1,1001 @@
+package com.dsh.phonehud;
+
+import android.content.Context;
+import android.graphics.Canvas;
+import android.graphics.LinearGradient;
+import android.graphics.Paint;
+import android.graphics.Path;
+import android.graphics.RadialGradient;
+import android.graphics.RectF;
+import android.graphics.Shader;
+import android.graphics.Typeface;
+import android.text.TextUtils;
+import android.view.GestureDetector;
+import android.view.MotionEvent;
+import android.view.View;
+
+import java.util.List;
+import java.util.Locale;
+
+/**
+ * 2400×1080 设计稿的 Canvas 实现。按屏幕等比缩放并居中，镜像时整体水平翻转。
+ */
+public class HudView extends View {
+
+    public interface Listener {
+        void onToggleMirror();
+
+        void onOpenSettings();
+    }
+
+    private static final int BG = 0xFF04070B;
+    private static final int WHITE = 0xFFECF6FF;
+    private static final int CYAN = 0xFF3AE2FF;
+    private static final int MUTED = 0xFF7E94A8;
+    private static final int DIM = 0xFF586C80;
+    private static final int GREEN = 0xFF00D678;
+    private static final int AMBER = 0xFFFFBA28;
+    private static final int RED = 0xFFFF4A42;
+    /** 距离下一个转弯/掉头超过这个值，先显示直行；进入 1.5 km 内再提示转弯。 */
+    private static final float TURN_HINT_DISTANCE_M = 1500f;
+    private boolean turnHintActive;
+
+    private static final Typeface SANS_BOLD = Typeface.create("sans-serif", Typeface.BOLD);
+    private static final Typeface SANS = Typeface.create("sans-serif", Typeface.NORMAL);
+    private static final Typeface MONO = Typeface.create("monospace", Typeface.BOLD);
+
+    private final HudState state;
+    private final Listener listener;
+
+    private final Paint pDigit = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint pReg = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint pMono = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint pText = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint pStroke = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint pFill = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+    private final Path path = new Path();
+    private final RectF rect = new RectF();
+    private final GestureDetector gestures;
+
+    public HudView(Context context, HudState state, Listener listener) {
+        super(context);
+        this.state = state;
+        this.listener = listener;
+
+        pDigit.setTypeface(SANS_BOLD);
+        pReg.setTypeface(SANS);
+        pMono.setTypeface(MONO);
+        pText.setTypeface(SANS_BOLD);
+        pStroke.setStyle(Paint.Style.STROKE);
+        pFill.setStyle(Paint.Style.FILL);
+
+        gestures = new GestureDetector(context, new GestureDetector.SimpleOnGestureListener() {
+            @Override
+            public boolean onDoubleTap(MotionEvent e) {
+                listener.onToggleMirror();
+                return true;
+            }
+
+            @Override
+            public void onLongPress(MotionEvent e) {
+                listener.onOpenSettings();
+            }
+        });
+        setBackgroundColor(BG);
+    }
+
+    @Override
+    protected void onDraw(Canvas canvas) {
+        super.onDraw(canvas);
+        canvas.drawColor(BG);
+
+        float s = Math.min(getWidth() / 2400f, getHeight() / 1080f);
+        int save = canvas.save();
+        canvas.translate((getWidth() - 2400f * s) / 2f, (getHeight() - 1080f * s) / 2f);
+        canvas.scale(s, s);
+        if (state.mirror) {
+            canvas.translate(2400f, 0f);
+            canvas.scale(-1f, 1f);
+        }
+
+        drawBackground(canvas);
+        drawTopBar(canvas);
+        if (state.cruise && state.navLinked) {
+            drawSpeedCruise(canvas);
+            drawLights(canvas);
+        } else {
+            drawSpeed(canvas);
+            drawNavigation(canvas);
+            drawTraffic(canvas);
+        }
+        drawBrackets(canvas);
+        drawVignette(canvas);
+
+        canvas.restoreToCount(save);
+    }
+
+    @Override
+    public boolean onTouchEvent(MotionEvent event) {
+        gestures.onTouchEvent(event);
+        return true;
+    }
+
+    // ---------------------------------------------------------------- scene
+
+    private void drawBackground(Canvas c) {
+        pFill.setShader(new RadialGradient(620f, 540f, 820f,
+                0x2E1A546E, 0x001A546E, Shader.TileMode.CLAMP));
+        c.drawCircle(620f, 540f, 820f, pFill);
+        pFill.setShader(new RadialGradient(1700f, 300f, 720f,
+                0x2D126082, 0x00126082, Shader.TileMode.CLAMP));
+        c.drawCircle(1700f, 300f, 720f, pFill);
+        pFill.setShader(null);
+
+        pStroke.setStyle(Paint.Style.STROKE);
+        pStroke.setStrokeWidth(1f);
+        pStroke.setColor(0x0A5AA0BE);
+        for (int x = 0; x <= 2400; x += 120) {
+            c.drawLine(x, 0, x, 1080, pStroke);
+        }
+        for (int y = 0; y <= 1080; y += 120) {
+            c.drawLine(0, y, 2400, y, pStroke);
+        }
+    }
+
+    private void drawTopBar(Canvas c) {
+        // 六边形 logo
+        path.reset();
+        for (int i = 0; i < 6; i++) {
+            double a = Math.toRadians(60 * i - 90);
+            float x = 82f + 14f * (float) Math.cos(a);
+            float y = 72f + 14f * (float) Math.sin(a);
+            if (i == 0) {
+                path.moveTo(x, y);
+            } else {
+                path.lineTo(x, y);
+            }
+        }
+        path.close();
+        pStroke.setColor(0xBF3AE2FF);
+        pStroke.setStrokeWidth(2f);
+        c.drawPath(path, pStroke);
+
+        path.reset();
+        for (int i = 0; i < 6; i++) {
+            double a = Math.toRadians(60 * i - 90);
+            float x = 82f + 4f * (float) Math.cos(a);
+            float y = 72f + 4f * (float) Math.sin(a);
+            if (i == 0) {
+                path.moveTo(x, y);
+            } else {
+                path.lineTo(x, y);
+            }
+        }
+        path.close();
+        pFill.setColor(0xE63AE2FF);
+        c.drawPath(path, pFill);
+
+        setText(pText, 23f, 0xE6FFFFFF, Paint.Align.LEFT);
+        float w = spaced(c, "NIGHT HUD", 112f, 79f, pText, 5.5f);
+        if (state.demo) {
+            setText(pText, 18f, 0xB3FFBA28, Paint.Align.LEFT);
+            spaced(c, "DEMO", 112f + w + 22f, 79f, pText, 3f);
+        } else if ("car".equals(state.source)) {
+            setText(pText, 18f, 0xE6FFFFFF, Paint.Align.LEFT);
+            spaced(c, "CAR", 112f + w + 22f, 79f, pText, 3f);
+        } else if ("link".equals(state.source)) {
+            setText(pText, 18f, 0xE6FFFFFF, Paint.Align.LEFT);
+            spaced(c, "LINK", 112f + w + 22f, 79f, pText, 3f);
+        } else if ("bt".equals(state.source)) {
+            setText(pText, 18f, 0xE6FFFFFF, Paint.Align.LEFT);
+            spaced(c, "BT", 112f + w + 22f, 79f, pText, 3f);
+        } else if ("wifi".equals(state.source)) {
+            setText(pText, 18f, 0xE6FFFFFF, Paint.Align.LEFT);
+            spaced(c, "WIFI", 112f + w + 22f, 79f, pText, 3f);
+        } else if ("auto".equals(state.source)) {
+            setText(pText, 18f, 0xE6FFFFFF, Paint.Align.LEFT);
+            spaced(c, "AUTO", 112f + w + 22f, 79f, pText, 3f);
+        }
+
+        // 时间居中
+        setText(pMono, 66f, 0xFFE2F0FA, Paint.Align.CENTER);
+        c.drawText(state.clock, 1200f, 94f, pMono);
+
+        // GPS
+        setText(pText, 21f, 0xE6FFFFFF, Paint.Align.LEFT);
+        spaced(c, "GPS", 2038f, 79f, pText, 3.5f);
+        setText(pMono, 25f, 0xE6FFFFFF, Paint.Align.LEFT);
+        String gps = state.gpsOn ? (state.sats + "/" + state.satsUsed) : "--/--";
+        c.drawText(gps, 2106f, 80f, pMono);
+
+        // 电池
+        pStroke.setColor(0xBE687C8E);
+        pStroke.setStrokeWidth(2f);
+        rect.set(2274f, 58f, 2330f, 86f);
+        c.drawRoundRect(rect, 6f, 6f, pStroke);
+        int level = Math.max(0, Math.min(100, state.battery));
+        pFill.setColor(0xCC6ED6BA);
+        rect.set(2278f, 62f, 2278f + 44f * level / 100f, 82f);
+        c.drawRoundRect(rect, 3f, 3f, pFill);
+        pFill.setColor(0xBE687C8E);
+        c.drawRect(2332f, 67f, 2337f, 77f, pFill);
+    }
+
+    private void drawSpeedCruise(Canvas c) {
+        setText(pReg, 40f, 0xE6FFFFFF, Paint.Align.CENTER);
+        c.drawText("车速", 1200f, 176f, pReg);
+        setText(pText, 22f, 0xB3FFFFFF, Paint.Align.CENTER);
+        spaced(c, "SPEED", 1200f, 220f, pText, 6f);
+
+        String value = String.valueOf(Math.round(Math.max(0f, state.speedKmh)));
+        pDigit.setLetterSpacing(-0.01f);
+        float size = 560f;
+        setText(pDigit, size,
+                state.limitKnown && state.speedKmh > state.limit ? 0xFFFF4A42 : WHITE,
+                Paint.Align.LEFT);
+        while (pDigit.measureText(value) > 900f && size > 320f) {
+            size -= 10f;
+            pDigit.setTextSize(size);
+        }
+        float w = pDigit.measureText(value);
+        pDigit.setShadowLayer(34f, 0f, 0f, 0x553AE2FF);
+        c.drawText(value, 1200f - w / 2f, 690f, pDigit);
+        pDigit.clearShadowLayer();
+
+        setText(pReg, 48f, 0xE6FFFFFF, Paint.Align.CENTER);
+        c.drawText("km/h", 1200f, 760f, pReg);
+
+        if (state.limitKnown) {
+            pFill.setColor(0xFF0A0E14);
+            c.drawCircle(168f, 930f, 82f, pFill);
+            pStroke.setColor(0xE6FF4A42);
+            pStroke.setStrokeWidth(12f);
+            c.drawCircle(168f, 930f, 82f, pStroke);
+            pStroke.setColor(0x1AFFFFFF);
+            pStroke.setStrokeWidth(1f);
+            c.drawCircle(168f, 930f, 64f, pStroke);
+            setText(pDigit, state.limit >= 100 ? 52f : 62f, WHITE, Paint.Align.CENTER);
+            c.drawText(String.valueOf(state.limit), 168f, 952f, pDigit);
+            setText(pReg, 22f, 0xE6FFFFFF, Paint.Align.CENTER);
+            c.drawText("限速", 168f, 1048f, pReg);
+        }
+
+        float kmX = state.limitKnown ? 320f : 168f;
+        float timeX = state.limitKnown ? 660f : 560f;
+        setText(pText, 38f, 0xE6FFFFFF, Paint.Align.LEFT);
+        spaced(c, "里程", kmX, 860f, pText, 4.6f);
+        String km = String.format(Locale.US, "%.1f", state.tripKm);
+        float kmSize = 100f;
+        setText(pMono, kmSize, WHITE, Paint.Align.LEFT);
+        while (pMono.measureText(km) > 250f && kmSize > 64f) {
+            kmSize -= 6f;
+            pMono.setTextSize(kmSize);
+        }
+        c.drawText(km, kmX, 1010f, pMono);
+        float kmw = pMono.measureText(km);
+        setText(pReg, 46f, 0xE6FFFFFF, Paint.Align.LEFT);
+        c.drawText("km", kmX + kmw + 14f, 1008f, pReg);
+
+        setText(pText, 38f, 0xE6FFFFFF, Paint.Align.LEFT);
+        spaced(c, "用时", timeX, 860f, pText, 4.6f);
+        float timeSize = 100f;
+        setText(pMono, timeSize, WHITE, Paint.Align.LEFT);
+        while (pMono.measureText(state.tripTime) > 300f && timeSize > 64f) {
+            timeSize -= 6f;
+            pMono.setTextSize(timeSize);
+        }
+        c.drawText(state.tripTime, timeX, 1010f, pMono);
+    }
+
+    private void drawSpeed(Canvas c) {
+        pFill.setColor(0xE63AE2FF);
+        c.drawRect(64f, 146f, 70f, 184f, pFill);
+
+        setText(pReg, 32f, 0xE6FFFFFF, Paint.Align.LEFT);
+        c.drawText("车速", 92f, 176f, pReg);
+        setText(pText, 21f, 0xB3FFFFFF, Paint.Align.LEFT);
+        spaced(c, "SPEED", 166f, 176f, pText, 5.4f);
+
+        String value = String.valueOf(Math.round(Math.max(0f, state.speedKmh)));
+        setText(pDigit, 560f, state.limitKnown && state.speedKmh > state.limit ? 0xFFFF4A42 : WHITE, Paint.Align.LEFT);
+        pDigit.setLetterSpacing(-0.01f);
+        float size = 560f;
+        while (pDigit.measureText(value) > 820f && size > 320f) {
+            size -= 10f;
+            pDigit.setTextSize(size);
+        }
+        pDigit.setShadowLayer(34f, 0f, 0f, 0x553AE2FF);
+        c.drawText(value, 64f, 690f, pDigit);
+        pDigit.clearShadowLayer();
+
+        float w = pDigit.measureText(value);
+        setText(pReg, 46f, 0xE6FFFFFF, Paint.Align.LEFT);
+        c.drawText("km/h", 64f + w + 22f, 688f, pReg);
+
+        // 刻度
+        int lit = Math.min(40, Math.round(state.speedKmh / 5f));
+        pStroke.setStrokeWidth(2f);
+        pStroke.setStrokeCap(Paint.Cap.BUTT);
+        for (int i = 0; i <= 40; i++) {
+            float x = 70f + i * 22.5f;
+            float h = (i % 5 == 0) ? 16f : 7f;
+            pStroke.setColor(i <= lit ? 0x823AE2FF : 0x504A5E70);
+            c.drawLine(x, 762f, x, 762f - h, pStroke);
+        }
+        setText(pMono, 19f, 0xB3FFFFFF, Paint.Align.LEFT);
+        c.drawText("0", 64f, 794f, pMono);
+        setText(pMono, 19f, 0xB3FFFFFF, Paint.Align.RIGHT);
+        c.drawText("200", 982f, 794f, pMono);
+
+        // 限速牌：没有收到 LIMITED_SPEED 就整个不画，不猜数字
+        if (state.limitKnown) {
+            pFill.setColor(0xFF0A0E14);
+            c.drawCircle(168f, 930f, 82f, pFill);
+            pStroke.setColor(0xE6FF4A42);
+            pStroke.setStrokeWidth(12f);
+            c.drawCircle(168f, 930f, 82f, pStroke);
+            pStroke.setColor(0x1AFFFFFF);
+            pStroke.setStrokeWidth(1f);
+            c.drawCircle(168f, 930f, 64f, pStroke);
+            setText(pDigit, state.limit >= 100 ? 52f : 62f, WHITE, Paint.Align.CENTER);
+            c.drawText(String.valueOf(state.limit), 168f, 952f, pDigit);
+            setText(pReg, 22f, 0xE6FFFFFF, Paint.Align.CENTER);
+            c.drawText("限速", 168f, 1048f, pReg);
+        }
+
+        // 里程 / 用时：放大并占满左下；无路牌时整体左移补位
+        float kmX = state.limitKnown ? 320f : 168f;
+        float timeX = state.limitKnown ? 660f : 560f;
+        setText(pText, 38f, 0xE6FFFFFF, Paint.Align.LEFT);
+        spaced(c, "里程", kmX, 860f, pText, 4.6f);
+        String km = String.format(Locale.US, "%.1f", state.tripKm);
+        float kmSize = 100f;
+        setText(pMono, kmSize, WHITE, Paint.Align.LEFT);
+        while (pMono.measureText(km) > 250f && kmSize > 64f) {
+            kmSize -= 6f;
+            pMono.setTextSize(kmSize);
+        }
+        c.drawText(km, kmX, 1010f, pMono);
+        float kmw = pMono.measureText(km);
+        setText(pReg, 46f, 0xE6FFFFFF, Paint.Align.LEFT);
+        c.drawText("km", kmX + kmw + 14f, 1008f, pReg);
+
+        setText(pText, 38f, 0xE6FFFFFF, Paint.Align.LEFT);
+        spaced(c, "用时", timeX, 860f, pText, 4.6f);
+        float timeSize = 100f;
+        setText(pMono, timeSize, WHITE, Paint.Align.LEFT);
+        while (pMono.measureText(state.tripTime) > 300f && timeSize > 64f) {
+            timeSize -= 6f;
+            pMono.setTextSize(timeSize);
+        }
+        c.drawText(state.tripTime, timeX, 1010f, pMono);
+    }
+
+    private void drawNavigation(Canvas c) {
+        if (state.navLinked && state.incident != null && !state.incident.isEmpty()) {
+            drawIncident(c);
+        }
+        drawArrow(c);
+
+        if (!state.navLinked) {
+            boolean car = "car".equals(state.source);
+            boolean link = "link".equals(state.source);
+            boolean bt = "bt".equals(state.source);
+            boolean wifi = "wifi".equals(state.source);
+            boolean auto = "auto".equals(state.source);
+            String waitTitle;
+            String waitHint;
+            if (auto) {
+                waitTitle = state.wifiConnected ? "WiFi 已连接，等待数据…"
+                        : "等待 WiFi / 蓝牙…";
+                waitHint = "手机开热点，车机连 19800";
+            } else if (car) {
+                waitTitle = "等待车机版广播…";
+                waitHint = "打开高德车机版开始导航";
+            } else if (link) {
+                waitTitle = "等待高德 LinkSDK…";
+                waitHint = "打开高德开始导航，HUD 自动绑定";
+            } else if (bt) {
+                waitTitle = "等待车机蓝牙…";
+                waitHint = "打开车机桥，并在设置里选择车机蓝牙";
+            } else if (wifi) {
+                waitTitle = state.wifiConnected ? "WiFi 已连接，等待数据…"
+                        : "等待车机 WiFi…";
+                waitHint = state.wifiConnected ? "车机桥已连，打开高德开始导航"
+                        : "打开车机桥，在设置里填车机 IP";
+            } else {
+                waitTitle = "导航未接入";
+                waitHint = "接入高德 / 百度导航后自动显示";
+            }
+            setText(pReg, 64f, WHITE, Paint.Align.RIGHT);
+            c.drawText(waitTitle, 2352f, 436f, pReg);
+            setText(pReg, 34f, 0xFF7C92A4, Paint.Align.RIGHT);
+            c.drawText(waitHint, 2352f, 599f, pReg);
+            setText(pReg, 30f, 0xFF586C80, Paint.Align.RIGHT);
+            c.drawText("长按屏幕打开设置", 2352f, 681f, pReg);
+        } else {
+            drawDistance(c);
+            drawInstruction(c);
+            if (state.next != null && !state.next.isEmpty()) {
+                setText(pReg, 46f, 0xE6FFFFFF, Paint.Align.RIGHT);
+                c.drawText(state.next, 2352f, 681f, pReg);
+            }
+        }
+
+        pStroke.setColor(0x70345262);
+        pStroke.setStrokeWidth(2f);
+        c.drawLine(1102f, 726f, 2352f, 726f, pStroke);
+    }
+
+    private void drawIncident(Canvas c) {
+        rect.set(1102f, 140f, 2352f, 234f);
+        pFill.setColor(0x14FFBA28);
+        c.drawRoundRect(rect, 14f, 14f, pFill);
+        pStroke.setColor(0x70FFBA28);
+        pStroke.setStrokeWidth(2f);
+        c.drawRoundRect(rect, 14f, 14f, pStroke);
+
+        path.reset();
+        path.moveTo(1158f, 166f);
+        path.lineTo(1181f, 205f);
+        path.lineTo(1135f, 205f);
+        path.close();
+        pStroke.setColor(0xEBFFBA28);
+        pStroke.setStrokeWidth(4f);
+        pStroke.setStrokeJoin(Paint.Join.ROUND);
+        c.drawPath(path, pStroke);
+        c.drawLine(1158f, 179f, 1158f, 192f, pStroke);
+        pFill.setColor(0xEBFFBA28);
+        c.drawCircle(1158f, 198f, 2.4f, pFill);
+
+        setText(pReg, 34f, 0xFFFFC658, Paint.Align.LEFT);
+        c.drawText(state.incident, 1208f, 199f, pReg);
+        setText(pReg, 27f, 0xFFB89048, Paint.Align.RIGHT);
+        c.drawText("建议减速", 2314f, 198f, pReg);
+    }
+
+    private void drawArrow(Canvas c) {
+        int stroke = state.navLinked ? CYAN : 0x553AE2FF;
+        c.save();
+        c.scale(1.55f, 1.55f, 1360f, 470f);
+        if (state.navLinked) {
+            pFill.setShader(new RadialGradient(1360f, 470f, 260f,
+                    0x3A3AE2FF, 0x003AE2FF, Shader.TileMode.CLAMP));
+            c.drawCircle(1360f, 470f, 260f, pFill);
+            pFill.setShader(null);
+        }
+
+        String m = displayedManeuver();
+        path.reset();
+        if ("straight".equals(m)) {
+            path.moveTo(1320f, 657f);
+            path.lineTo(1320f, 420f);
+        } else if ("left".equals(m)) {
+            path.moveTo(1404f, 657f);
+            path.lineTo(1404f, 420f);
+            path.lineTo(1300f, 420f);
+        } else if ("uturn".equals(m)) {
+            // 掉头：上去、向左、再向下，箭头朝下
+            path.moveTo(1400f, 657f);
+            path.lineTo(1400f, 470f);
+            path.lineTo(1240f, 470f);
+            path.lineTo(1240f, 555f);
+        } else if ("right".equals(m)) {
+            path.moveTo(1236f, 657f);
+            path.lineTo(1236f, 420f);
+            path.lineTo(1340f, 420f);
+        } else if ("keep_left".equals(m) || "exit_left".equals(m)) {
+            path.moveTo(1320f, 657f);
+            path.lineTo(1320f, 480f);
+            path.lineTo(1240f, 400f);
+        } else { // keep_right / exit_right
+            path.moveTo(1320f, 657f);
+            path.lineTo(1320f, 480f);
+            path.lineTo(1400f, 400f);
+        }
+        pStroke.setColor(stroke);
+        pStroke.setStrokeWidth(40f);
+        pStroke.setStrokeCap(Paint.Cap.ROUND);
+        pStroke.setStrokeJoin(Paint.Join.ROUND);
+        c.drawPath(path, pStroke);
+
+        if ("straight".equals(m)) {
+            path.reset();
+            path.moveTo(1320f, 300f);
+            path.lineTo(1235f, 420f);
+            path.lineTo(1405f, 420f);
+            path.close();
+            pFill.setColor(stroke);
+            c.drawPath(path, pFill);
+        } else if ("left".equals(m)) {
+            path.reset();
+            path.moveTo(1188f, 420f);
+            path.lineTo(1300f, 350f);
+            path.lineTo(1300f, 490f);
+            path.close();
+            pFill.setColor(stroke);
+            c.drawPath(path, pFill);
+        } else if ("uturn".equals(m)) {
+            path.reset();
+            path.moveTo(1240f, 650f);
+            path.lineTo(1180f, 540f);
+            path.lineTo(1300f, 540f);
+            path.close();
+            pFill.setColor(stroke);
+            c.drawPath(path, pFill);
+        } else if ("right".equals(m)) {
+            path.reset();
+            path.moveTo(1452f, 420f);
+            path.lineTo(1340f, 350f);
+            path.lineTo(1340f, 490f);
+            path.close();
+            pFill.setColor(stroke);
+            c.drawPath(path, pFill);
+        } else if ("keep_left".equals(m) || "exit_left".equals(m)) {
+            arrowHead(c, 1200f, 360f, -0.707f, -0.707f, stroke);
+        } else {
+            arrowHead(c, 1440f, 360f, 0.707f, -0.707f, stroke);
+        }
+        c.restore();
+    }
+
+    /**
+     * 远距离只显示直行：车机/Link 在几公里外就发下一个转弯图标，
+     * 直接画出来会让驾驶员误以为马上要转。距离 > 1.5 km 时统一显示直行。
+     */
+    private String displayedManeuver() {
+        String m = state.maneuver == null ? "straight" : state.maneuver;
+        if ("straight".equals(m)) {
+            turnHintActive = false;
+            return m;
+        }
+        if (state.distanceM <= TURN_HINT_DISTANCE_M) {
+            turnHintActive = true;
+        } else if (state.distanceM > TURN_HINT_DISTANCE_M + 100f) {
+            // 100 米回差，避免距离在 1.5 km 附近抖动时箭头来回切
+            turnHintActive = false;
+        }
+        return turnHintActive ? m : "straight";
+    }
+
+    private void arrowHead(Canvas c, float tipX, float tipY, float dx, float dy, int color) {
+        float len = 92f;
+        float half = 56f;
+        float bx = tipX - dx * len;
+        float by = tipY - dy * len;
+        float px = -dy * half;
+        float py = dx * half;
+        path.reset();
+        path.moveTo(tipX, tipY);
+        path.lineTo(bx + px, by + py);
+        path.lineTo(bx - px, by - py);
+        path.close();
+        pFill.setColor(color);
+        c.drawPath(path, pFill);
+    }
+
+    private void drawDistance(Canvas c) {
+        String num;
+        String unit;
+        if (state.distanceM >= 1000f) {
+            num = String.format(Locale.US, "%.1f", state.distanceM / 1000f);
+            unit = "km";
+        } else {
+            num = String.valueOf(Math.round(state.distanceM));
+            unit = "m";
+        }
+
+        setText(pReg, 42f, 0xE6FFFFFF, Paint.Align.LEFT);
+        float wf = pReg.measureText("前方");
+        setText(pDigit, num.length() >= 4 ? 180f : 220f, WHITE, Paint.Align.LEFT);
+        float wn = pDigit.measureText(num);
+        setText(pReg, 84f, 0xE6FFFFFF, Paint.Align.LEFT);
+        float wu = pReg.measureText(unit);
+        float total = wf + 22f + wn + 18f + wu;
+        float x = 2352f - total;
+
+        setText(pReg, 42f, 0xE6FFFFFF, Paint.Align.LEFT);
+        c.drawText("前方", x, 430f, pReg);
+
+        setText(pDigit, num.length() >= 4 ? 180f : 220f, WHITE, Paint.Align.LEFT);
+        pDigit.setShadowLayer(30f, 0f, 0f, 0x2E78E6FF);
+        c.drawText(num, x + wf + 22f, 436f, pDigit);
+        pDigit.clearShadowLayer();
+
+        setText(pReg, 84f, 0xE6FFFFFF, Paint.Align.LEFT);
+        c.drawText(unit, x + wf + 22f + wn + 18f, 432f, pReg);
+    }
+
+    private void drawInstruction(Canvas c) {
+        String m = displayedManeuver();
+        String label;
+        if ("left".equals(m)) {
+            label = "左转";
+        } else if ("right".equals(m)) {
+            label = "右转";
+        } else if ("keep_left".equals(m)) {
+            label = "靠左";
+        } else if ("keep_right".equals(m)) {
+            label = "靠右";
+        } else if ("exit_left".equals(m) || "exit_right".equals(m)) {
+            label = "出口";
+        } else if ("ramp_in".equals(m)) {
+            label = "进入匝道";
+        } else if ("uturn".equals(m)) {
+            label = "掉头";
+        } else {
+            label = "直行";
+        }
+        String road = state.road == null ? "" : state.road;
+
+        setText(pDigit, 98f, WHITE, Paint.Align.LEFT);
+        float labelW = pDigit.measureText(label);
+        float gap = 24f;
+        float right = 2352f;
+        float leftLimit = 1620f;
+        float roadMax = right - leftLimit - labelW - gap;
+        float roadW = pDigit.measureText(road);
+
+        if (road.isEmpty() || roadW <= roadMax) {
+            float x = right - (labelW + gap + roadW);
+            setText(pDigit, 98f, WHITE, Paint.Align.LEFT);
+            c.drawText(label, x, 599f, pDigit);
+            setText(pDigit, 98f, CYAN, Paint.Align.LEFT);
+            c.drawText(road, x + labelW + gap, 599f, pDigit);
+            return;
+        }
+
+        // 太长：换成两排，第一排“左转 + 部分路名”，第二排剩余路名
+        setText(pDigit, 84f, WHITE, Paint.Align.LEFT);
+        labelW = pDigit.measureText(label);
+        roadMax = right - leftLimit - labelW - gap;
+        if (roadMax < 120f) {
+            roadMax = 120f;
+        }
+        int n = pDigit.breakText(road, true, roadMax, null);
+        String line1 = road.substring(0, Math.max(0, n));
+        String line2 = road.substring(Math.max(0, n));
+        line2 = ellipsize(pDigit, line2, roadMax);
+
+        float w1 = pDigit.measureText(line1);
+        float x1 = right - (labelW + gap + w1);
+        if (x1 < leftLimit) {
+            x1 = leftLimit;
+        }
+        setText(pDigit, 84f, WHITE, Paint.Align.LEFT);
+        c.drawText(label, x1, 566f, pDigit);
+        setText(pDigit, 84f, CYAN, Paint.Align.LEFT);
+        c.drawText(line1, x1 + labelW + gap, 566f, pDigit);
+        if (!line2.isEmpty()) {
+            setText(pDigit, 84f, CYAN, Paint.Align.RIGHT);
+            c.drawText(line2, right, 676f, pDigit);
+        }
+    }
+
+    private String ellipsize(Paint paint, String text, float maxWidth) {
+        if (text == null || text.isEmpty()) {
+            return "";
+        }
+        if (paint.measureText(text) <= maxWidth) {
+            return text;
+        }
+        String ellipsis = "…";
+        float ellipsisWidth = paint.measureText(ellipsis);
+        int n = paint.breakText(text, true, Math.max(0f, maxWidth - ellipsisWidth), null);
+        return text.substring(0, Math.max(0, n)) + ellipsis;
+    }
+
+    private void drawTraffic(Canvas c) {
+        drawTrafficBar(c);
+        drawLights(c);
+        drawInfoRows(c);
+    }
+
+    private void drawTrafficBar(Canvas c) {
+        float[] traffic = state.trafficKm;
+        if (traffic == null || traffic.length < 3) {
+            return;
+        }
+        float total = traffic[0] + traffic[1] + traffic[2];
+        if (total <= 0f) {
+            return;
+        }
+        if (!state.demo) {
+            if (state.lastTmcMs == 0L
+                    || android.os.SystemClock.elapsedRealtime() - state.lastTmcMs > 15000L) {
+                return;
+            }
+        }
+
+        setText(pReg, 20f, (255 << 24) | 0xFFFFFF, Paint.Align.LEFT);
+        c.drawText("前方路况", 1700f, 744f, pReg);
+
+        float x0 = 1700f;
+        float x1 = 2352f;
+        float y0 = 758f;
+        float y1 = 798f;
+        rect.set(x0, y0, x1, y1);
+        pFill.setColor(0xFF0F151D);
+        c.drawRoundRect(rect, 8f, 8f, pFill);
+
+        List<HudState.TmcSegment> segments = state.tmcSegments;
+        if (segments != null && !segments.isEmpty()) {
+            float totalKm = 0f;
+            for (HudState.TmcSegment segment : segments) {
+                totalKm += segment.km;
+            }
+            if (totalKm <= 0f) {
+                return;
+            }
+            float x = x0;
+            for (int i = 0; i < segments.size(); i++) {
+                HudState.TmcSegment segment = segments.get(i);
+                float right = (i == segments.size() - 1)
+                        ? x1 : x + (x1 - x0) * segment.km / totalKm;
+                pFill.setColor(segment.status == 1 ? GREEN
+                        : (segment.status == 2 ? AMBER : RED));
+                rect.set(x, y0, right, y1);
+                c.drawRoundRect(rect, 4f, 4f, pFill);
+                x = right;
+            }
+            return;
+        }
+
+        int[] colors = new int[]{GREEN, AMBER, RED};
+        float gap = 4f;
+        float usable = (x1 - x0) - gap * 2f;
+        float x = x0;
+        for (int i = 0; i < 3; i++) {
+            float width = usable * traffic[i] / total;
+            if (width > 1f) {
+                pFill.setColor(colors[i]);
+                rect.set(x, y0, x + width, y1);
+                c.drawRoundRect(rect, 6f, 6f, pFill);
+                x += width + gap;
+            }
+        }
+    }
+
+    private void drawLights(Canvas c) {
+        if (state.lights.isEmpty()
+                || android.os.SystemClock.elapsedRealtime() - state.lastLightMs > 15000L) {
+            return;
+        }
+        int n = Math.min(3, state.lights.size());
+        float w = 164f;
+        float h = 190f;
+        float gap = 10f;
+        float y = 845f;
+        float total = n * w + (n - 1) * gap;
+        float x0 = 1299f - total / 2f;
+
+        for (int i = 0; i < n; i++) {
+            HudState.LightPhase light = state.lights.get(i);
+            float x = x0 + i * (w + gap);
+            int left;
+            int right;
+            switch (light.state) {
+                case 2:
+                    left = 0xFF6B1214;
+                    right = 0xFFFF5A4E;
+                    break;
+                case 3:
+                    left = 0xFF06452A;
+                    right = 0xFF00D67A;
+                    break;
+                case 4:
+                    left = 0xFF5C3A06;
+                    right = 0xFFFFBA28;
+                    break;
+                default:
+                    left = 0xFF1A222C;
+                    right = 0xFF3A4654;
+                    break;
+            }
+            // 绿灯最后 5 秒闪、黄灯一直闪、红灯最后 5 秒闪
+            boolean shouldBlink = light.state == 4
+                    || (light.seconds > 0 && light.seconds <= 5);
+            long period = 300L;
+            boolean dim = shouldBlink
+                    && ((android.os.SystemClock.elapsedRealtime() / period) & 1L) == 1L;
+            if (dim) {
+                left = scaleColor(left, 0.62f);
+                right = scaleColor(right, 0.62f);
+            }
+            pFill.setShader(new LinearGradient(x, y, x + w, y, left, right,
+                    Shader.TileMode.CLAMP));
+            rect.set(x, y, x + w, y + h);
+            c.drawRoundRect(rect, 22f, 22f, pFill);
+            pFill.setShader(null);
+            pStroke.setColor(0x40FFFFFF);
+            pStroke.setStrokeWidth(2f);
+            c.drawRoundRect(rect, 22f, 22f, pStroke);
+
+            float cx = x + w / 2f;
+            drawCardArrow(c, cx, y + 56f, light.kind);
+            String text = String.valueOf(light.seconds);
+            setText(pDigit, text.length() > 2 ? 62f : 76f, WHITE, Paint.Align.CENTER);
+            c.drawText(text, cx, y + 150f, pDigit);
+        }
+    }
+
+    private static int scaleColor(int color, float factor) {
+        int r = Math.min(255, Math.round(((color >> 16) & 0xFF) * factor));
+        int g = Math.min(255, Math.round(((color >> 8) & 0xFF) * factor));
+        int b = Math.min(255, Math.round((color & 0xFF) * factor));
+        return 0xFF000000 | (r << 16) | (g << 8) | b;
+    }
+
+    private void drawCardArrow(Canvas c, float cx, float cy, int kind) {
+        pStroke.setColor(0xF2FFFFFF);
+        pStroke.setStrokeWidth(11f);
+        pStroke.setStrokeCap(Paint.Cap.ROUND);
+        pStroke.setStrokeJoin(Paint.Join.ROUND);
+        pFill.setColor(0xF2FFFFFF);
+        if (kind == 0) {
+            path.reset();
+            path.moveTo(cx + 18f, cy + 24f);
+            path.lineTo(cx + 18f, cy - 6f);
+            path.lineTo(cx - 18f, cy - 6f);
+            c.drawPath(path, pStroke);
+            path.reset();
+            path.moveTo(cx - 44f, cy - 6f);
+            path.lineTo(cx - 18f, cy - 24f);
+            path.lineTo(cx - 18f, cy + 12f);
+            path.close();
+            c.drawPath(path, pFill);
+        } else if (kind == 2) {
+            path.reset();
+            path.moveTo(cx - 18f, cy + 24f);
+            path.lineTo(cx - 18f, cy - 6f);
+            path.lineTo(cx + 18f, cy - 6f);
+            c.drawPath(path, pStroke);
+            path.reset();
+            path.moveTo(cx + 44f, cy - 6f);
+            path.lineTo(cx + 18f, cy - 24f);
+            path.lineTo(cx + 18f, cy + 12f);
+            path.close();
+            c.drawPath(path, pFill);
+        } else {
+            c.drawLine(cx, cy + 24f, cx, cy - 18f, pStroke);
+            path.reset();
+            path.moveTo(cx, cy - 48f);
+            path.lineTo(cx - 18f, cy - 18f);
+            path.lineTo(cx + 18f, cy - 18f);
+            path.close();
+            c.drawPath(path, pFill);
+        }
+    }
+
+    private void drawInfoRows(Canvas c) {
+        if (!state.navLinked) {
+            return;
+        }
+        drawInfoRow(c, 1700f, 940f, "剩余里程",
+                String.format(Locale.US, "%.1f km", state.remainKm));
+        drawInfoRow(c, 1700f, 1016f, "预计用时", state.etaMin + " 分钟");
+    }
+
+    private void drawInfoRow(Canvas c, float x, float y, String label, String value) {
+        setText(pReg, 64f, WHITE, Paint.Align.LEFT);
+        float lw = pReg.measureText(label);
+        c.drawText(label, x, y, pReg);
+        setText(pDigit, 64f, WHITE, Paint.Align.LEFT);
+        c.drawText(value, x + lw + 24f, y, pDigit);
+    }
+
+    private void drawRemaining(Canvas c, float y, float labelSize, float etaSize, float unitSize) {
+        if (!state.navLinked) {
+            return;
+        }
+        String s1 = "剩余 " + String.format(Locale.US, "%.1f", state.remainKm) + " km · ";
+        setText(pReg, labelSize, 0xFF8496A8, Paint.Align.LEFT);
+        float w1 = pReg.measureText(s1);
+        String eta = String.valueOf(state.etaMin);
+        setText(pDigit, etaSize, WHITE, Paint.Align.LEFT);
+        float w2 = pDigit.measureText(eta);
+        setText(pReg, unitSize, 0xFF96AABC, Paint.Align.LEFT);
+        float w3 = pReg.measureText("分钟") + 8f;
+        float x = 2352f - (w1 + w2 + w3);
+
+        setText(pReg, labelSize, 0xFF8496A8, Paint.Align.LEFT);
+        c.drawText(s1, x, y, pReg);
+        setText(pDigit, etaSize, WHITE, Paint.Align.LEFT);
+        c.drawText(eta, x + w1, y, pDigit);
+        setText(pReg, unitSize, 0xFF96AABC, Paint.Align.LEFT);
+        c.drawText("分钟", x + w1 + w2 + 8f, y, pReg);
+    }
+
+    private void drawTrafficSegments(Canvas c) {
+        float[] traffic = state.trafficKm;
+        if (traffic == null || traffic.length < 3) {
+            return;
+        }
+        float total = traffic[0] + traffic[1] + traffic[2];
+        if (total <= 0f) {
+            return;
+        }
+        int[] colors = new int[]{GREEN, AMBER, RED};
+        String[] names = new String[]{"畅通", "缓行", "拥堵"};
+        float x = 1102f;
+        float usable = 1250f - 12f;
+        float[] widths = new float[3];
+        for (int i = 0; i < 3; i++) {
+            widths[i] = usable * traffic[i] / total;
+        }
+
+        for (int i = 0; i < 3; i++) {
+            pFill.setColor(colors[i]);
+            pFill.setAlpha(0xE8);
+            rect.set(x, 836f, x + widths[i], 932f);
+            c.drawRoundRect(rect, 10f, 10f, pFill);
+            x += widths[i] + 6f;
+        }
+        pFill.setAlpha(255);
+
+        // 路面刻度纹理，裁剪在色条内
+        int save = c.save();
+        path.reset();
+        rect.set(1102f, 836f, 2352f, 932f);
+        path.addRoundRect(rect, 12f, 12f, Path.Direction.CW);
+        c.clipPath(path);
+        pStroke.setColor(0x0E000000);
+        pStroke.setStrokeWidth(1f);
+        for (float xx = 1102f + 26f; xx < 2352f; xx += 26f) {
+            c.drawLine(xx, 846f, xx, 922f, pStroke);
+        }
+        c.restoreToCount(save);
+
+        x = 1102f;
+        for (int i = 0; i < 3; i++) {
+            String label = widths[i] > 300f
+                    ? names[i] + " · " + String.format(Locale.US, "%.1f km", traffic[i])
+                    : names[i];
+            setText(pText, 28f, 0xFF081018, Paint.Align.CENTER);
+            c.drawText(label, x + widths[i] / 2f, 894f, pText);
+            x += widths[i] + 6f;
+        }
+    }
+
+    private void drawBrackets(Canvas c) {
+        pStroke.setColor(0x523AE2FF);
+        pStroke.setStrokeWidth(3f);
+        pStroke.setStrokeCap(Paint.Cap.BUTT);
+        c.drawLine(46f, 124f, 46f, 46f, pStroke);
+        c.drawLine(46f, 46f, 124f, 46f, pStroke);
+        c.drawLine(2276f, 46f, 2354f, 46f, pStroke);
+        c.drawLine(2354f, 46f, 2354f, 124f, pStroke);
+        c.drawLine(46f, 956f, 46f, 1034f, pStroke);
+        c.drawLine(46f, 1034f, 124f, 1034f, pStroke);
+        c.drawLine(2276f, 1034f, 2354f, 1034f, pStroke);
+        c.drawLine(2354f, 1034f, 2354f, 956f, pStroke);
+    }
+
+    private void drawVignette(Canvas c) {
+        pFill.setShader(new RadialGradient(1200f, 540f, 1550f,
+                new int[]{0x00000000, 0x00000000, 0x7A000000},
+                new float[]{0f, 0.55f, 1f}, Shader.TileMode.CLAMP));
+        c.drawRect(0f, 0f, 2400f, 1080f, pFill);
+        pFill.setShader(null);
+    }
+
+    // ---------------------------------------------------------------- text
+
+    private void setText(Paint p, float size, int color, Paint.Align align) {
+        p.setTextSize(size);
+        p.setColor(color);
+        p.setTextAlign(align);
+        p.setLetterSpacing(0f);
+    }
+
+    private float spaced(Canvas c, String s, float x, float baseline, Paint p, float tracking) {
+        float start = x;
+        for (int i = 0; i < s.length(); i++) {
+            String ch = s.substring(i, i + 1);
+            c.drawText(ch, x, baseline, p);
+            x += p.measureText(ch) + tracking;
+        }
+        return x - start - tracking;
+    }
+}

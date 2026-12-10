@@ -1,0 +1,241 @@
+package com.dsh.carbridge;
+
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.app.Service;
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
+import android.os.Build;
+import android.os.IBinder;
+import android.os.PowerManager;
+import android.util.Log;
+
+/**
+ * 前台服务：动态监听高德车机版广播，交给 BluetoothServer 发到手机。
+ */
+public class BridgeService extends Service {
+
+    public static final String ACTION = "AUTONAVI_STANDARD_BROADCAST_SEND";
+    private static final String TAG = "CarBridge";
+    private static final String CHANNEL = "carbridge";
+
+    public static volatile boolean running = false;
+    public static volatile String status = "未启动";
+    public static volatile String btStatus = "未启动";
+    public static volatile String wifiStatus = "未启动";
+    public static volatile String lastFrame = "";
+    public static volatile int lightFrames = 0;
+    public static volatile String lastLightFrame = "";
+
+    private BluetoothServer server;
+    private WifiClient wifi;
+    private DiscoveryResponder discovery;
+    private BroadcastReceiver receiver;
+    private PowerManager.WakeLock wakeLock;
+
+    @Override
+    public void onCreate() {
+        super.onCreate();
+        running = true;
+        status = "正在启动";
+        startForegroundNotification();
+        KeepAlive.schedule(this);
+        try {
+            PowerManager power = (PowerManager) getSystemService(Context.POWER_SERVICE);
+            if (power != null) {
+                wakeLock = power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK,
+                        "CarBridge::service");
+                wakeLock.acquire(12L * 60L * 60L * 1000L);
+            }
+        } catch (Throwable ignored) {
+        }
+
+        btStatus = "启动中";
+        wifiStatus = "启动中";
+        server = new BluetoothServer(new BluetoothServer.Listener() {
+            @Override
+            public void onStatus(String text) {
+                btStatus = text;
+                publishStatus();
+            }
+        });
+        server.start();
+
+        wifi = new WifiClient(new WifiClient.Listener() {
+            @Override
+            public void onStatus(String text) {
+                wifiStatus = text;
+                publishStatus();
+            }
+        });
+        String phoneIp = getSharedPreferences("carbridge", MODE_PRIVATE)
+                .getString("phoneIp", "192.168.43.1");
+        int phonePort = getSharedPreferences("carbridge", MODE_PRIVATE)
+                .getInt("phonePort", 19800);
+        wifi.start(phoneIp, phonePort);
+
+        discovery = new DiscoveryResponder();
+        discovery.start();
+
+        receiver = new BroadcastReceiver() {
+            @Override
+            public void onReceive(Context context, Intent intent) {
+                int key = intent.getIntExtra("KEY_TYPE", 0);
+                if (key == 60073) {
+                    lightFrames++;
+                    android.os.Bundle bundle = intent.getExtras();
+                    String data = bundle == null ? "" : bundle.toString();
+                    if (data.length() > 600) {
+                        data = data.substring(0, 600) + "...";
+                    }
+                    lastLightFrame = "n=" + lightFrames + " " + data;
+                }
+                if (key == 10001) {
+                    lastFrame = "ICON=" + intent.getIntExtra("ICON", 0)
+                            + " NEW_ICON=" + intent.getIntExtra("NEW_ICON", 0)
+                            + " NEXT=" + intent.getStringExtra("NEXT_ROAD_NAME")
+                            + " EXIT_NAME=" + intent.getStringExtra("EXIT_NAME_INFO")
+                            + " EXIT_DIR=" + intent.getStringExtra("EXIT_DIRECTION_INFO")
+                            + " LIMIT=" + intent.getIntExtra("LIMITED_SPEED", 0)
+                            + " SPEED=" + intent.getIntExtra("CUR_SPEED", 0);
+                }
+                if (server != null) {
+                    server.send(intent);
+                }
+                if (wifi != null) {
+                    wifi.send(intent);
+                }
+            }
+        };
+        IntentFilter filter = new IntentFilter(ACTION);
+        try {
+            if (Build.VERSION.SDK_INT >= 33) {
+                registerReceiver(receiver, filter, Context.RECEIVER_EXPORTED);
+            } else {
+                registerReceiver(receiver, filter);
+            }
+            Log.d(TAG, "receiver registered");
+        } catch (Throwable t) {
+            status = "注册广播失败: " + t.getClass().getSimpleName();
+            Log.w(TAG, "register receiver failed", t);
+        }
+    }
+
+    @Override
+    public int onStartCommand(Intent intent, int flags, int startId) {
+        KeepAlive.schedule(this);
+        return START_STICKY;
+    }
+
+    @Override
+    public void onTaskRemoved(Intent rootIntent) {
+        KeepAlive.schedule(this);
+        super.onTaskRemoved(rootIntent);
+    }
+
+    @Override
+    public void onDestroy() {
+        running = false;
+        status = "已停止";
+        KeepAlive.cancel(this);
+        if (wakeLock != null) {
+            try {
+                if (wakeLock.isHeld()) {
+                    wakeLock.release();
+                }
+            } catch (Throwable ignored) {
+            }
+            wakeLock = null;
+        }
+        if (receiver != null) {
+            try {
+                unregisterReceiver(receiver);
+            } catch (Throwable ignored) {
+            }
+            receiver = null;
+        }
+        if (server != null) {
+            server.stop();
+            server = null;
+        }
+        if (wifi != null) {
+            wifi.stop();
+            wifi = null;
+        }
+        if (discovery != null) {
+            discovery.stop();
+            discovery = null;
+        }
+        try {
+            stopForeground(true);
+        } catch (Throwable ignored) {
+        }
+        super.onDestroy();
+    }
+
+    @Override
+    public IBinder onBind(Intent intent) {
+        return null;
+    }
+
+    private void publishStatus() {
+        status = "BT: " + btStatus + " | WiFi: " + wifiStatus;
+        Log.d(TAG, "status=" + status);
+        updateNotification();
+    }
+
+    private void startForegroundNotification() {
+        try {
+            startForeground(1, buildNotification());
+        } catch (Throwable t) {
+            Log.w(TAG, "startForeground failed", t);
+        }
+    }
+
+    private void updateNotification() {
+        try {
+            NotificationManager manager =
+                    (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+            if (manager != null) {
+                manager.notify(1, buildNotification());
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private Notification buildNotification() {
+        int flags = PendingIntent.FLAG_UPDATE_CURRENT;
+        if (Build.VERSION.SDK_INT >= 23) {
+            flags |= PendingIntent.FLAG_IMMUTABLE;
+        }
+        PendingIntent pending = PendingIntent.getActivity(this, 0,
+                new Intent(this, MainActivity.class), flags);
+
+        Notification.Builder builder;
+        if (Build.VERSION.SDK_INT >= 26) {
+            NotificationManager manager =
+                    (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+            if (manager != null) {
+                NotificationChannel channel = new NotificationChannel(
+                        CHANNEL, "HUD 车机桥", NotificationManager.IMPORTANCE_LOW);
+                manager.createNotificationChannel(channel);
+            }
+            builder = new Notification.Builder(this, CHANNEL);
+        } else {
+            builder = new Notification.Builder(this);
+        }
+        return builder
+                .setContentTitle("HUD 车机桥")
+                .setContentText(status)
+                .setSmallIcon(android.R.drawable.ic_menu_compass)
+                .setOngoing(true)
+                .setOnlyAlertOnce(true)
+                .setShowWhen(false)
+                .setContentIntent(pending)
+                .build();
+    }
+}
