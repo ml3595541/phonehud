@@ -22,6 +22,7 @@
 # ---- APKs: only release/ is tracked ----
 *.apk
 !release/*.apk
+!正式版/*.apk
 
 # ---- python / OS ----
 __pycache__/

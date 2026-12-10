@@ -2,7 +2,7 @@
 
 > 把吃灰的 Android 手机变成一块车载抬头显示：车速、导航、红绿灯读秒、前方路况，一屏显示。
 
-[![Release](https://img.shields.io/badge/release-1.7.4-3AE2FF)](https://github.com/ml3595541/phonehud/releases/tag/v1.7.4)
+[![Release](https://img.shields.io/badge/release-2.0.0-3AE2FF)](https://github.com/ml3595541/phonehud/releases/tag/v2.0.0)
 [![Android](https://img.shields.io/badge/Android-7.0%2B-3DDC84)](https://developer.android.com/)
 [![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
@@ -118,16 +118,16 @@ WiFi 采用 `gps流转/LaneNav` 的结构：
 
 ### 1. 安装
 
-从 [Releases](https://github.com/ml3595541/phonehud/releases/tag/v1.7.4) 下载：
+从 [Releases](https://github.com/ml3595541/phonehud/releases/tag/v2.0.0) 下载：
 
-- [PhoneHUD-1.7.4.apk](https://github.com/ml3595541/phonehud/releases/download/v1.7.4/PhoneHUD-1.7.4.apk) → 手机
-- [CarBridge-1.7.4.apk](https://github.com/ml3595541/phonehud/releases/download/v1.7.4/CarBridge-1.7.4.apk) → 车机
+- [手机端HUD-2.0.0.apk](https://github.com/ml3595541/phonehud/releases/download/v2.0.0/手机端HUD-2.0.0.apk) → 手机
+- [车机桥接插件-2.0.0.apk](https://github.com/ml3595541/phonehud/releases/download/v2.0.0/车机桥接插件-2.0.0.apk) → 车机
 
 或：
 
 ```bash
-adb install -r release/PhoneHUD-1.7.4.apk
-adb install -r release/CarBridge-1.7.4.apk
+adb install -r release/手机端HUD-2.0.0.apk
+adb install -r release/车机桥接插件-2.0.0.apk
 ```
 
 ### 2. 手机开热点
@@ -208,7 +208,8 @@ cd ../CarBridge
 │   └── build.sh
 ├── UI设计/               # 设计稿、预览图、可交互 HTML
 ├── docs/images/         # README 图片
-├── release/             # 当前版本 APK
+├── 正式版/              # 正式版 APK + 使用说明和介绍.txt
+├── release/             # GitHub Release 用 APK
 └── versions/            # 本地历史版本（不提交）
 ```
 
