@@ -2,7 +2,7 @@
 
 > 把吃灰的 Android 手机变成一块车载抬头显示：车速、导航、红绿灯读秒、前方路况，一屏显示。
 
-[![Release](https://img.shields.io/badge/release-1.7.4-3AE2FF)](https://github.com/)
+[![Release](https://img.shields.io/badge/release-1.7.4-3AE2FF)](https://github.com/ml3595541/phonehud/releases/tag/v1.7.4)
 [![Android](https://img.shields.io/badge/Android-7.0%2B-3DDC84)](https://developer.android.com/)
 [![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
