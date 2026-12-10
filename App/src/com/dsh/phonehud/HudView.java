@@ -222,6 +222,49 @@ public class HudView extends View {
         c.drawRect(2332f, 67f, 2337f, 77f, pFill);
     }
 
+    private void drawSpeedScaleFlow(Canvas c) {
+        float x0 = 70f;
+        float x1 = 970f;
+        float y0 = 750f;
+        float y1 = 768f;
+
+        rect.set(x0, y0, x1, y1);
+        pFill.setColor(0x40122636);
+        c.drawRoundRect(rect, 9f, 9f, pFill);
+
+        float fillX = x0 + (x1 - x0) * Math.min(1f, Math.max(0f, state.speedKmh / 200f));
+        if (fillX > x0 + 1f) {
+            pFill.setShader(new LinearGradient(x0, y0, fillX, y0,
+                    0xFF0B5A72, 0xFF3AE2FF, Shader.TileMode.CLAMP));
+            rect.set(x0, y0, fillX, y1);
+            c.drawRoundRect(rect, 9f, 9f, pFill);
+            pFill.setShader(null);
+        }
+
+        int save = c.save();
+        path.reset();
+        rect.set(x0, y0, x1, y1);
+        path.addRoundRect(rect, 9f, 9f, Path.Direction.CW);
+        c.clipPath(path);
+
+        long now = android.os.SystemClock.elapsedRealtime();
+        float phase = (now % 3200L) / 3200f;
+        float cx = x0 + phase * (x1 - x0);
+        float half = 110f;
+        pFill.setShader(new LinearGradient(cx - half, y0, cx + half, y0,
+                new int[]{0x003AE2FF, 0x553AE2FF, 0xD9FFFFFF, 0x553AE2FF, 0x003AE2FF},
+                new float[]{0f, 0.32f, 0.5f, 0.68f, 1f}, Shader.TileMode.CLAMP));
+        rect.set(x0, y0, x1, y1);
+        c.drawRect(rect, pFill);
+        pFill.setShader(null);
+        c.restoreToCount(save);
+
+        pStroke.setColor(0x553AE2FF);
+        pStroke.setStrokeWidth(1.5f);
+        rect.set(x0, y0, x1, y1);
+        c.drawRoundRect(rect, 9f, 9f, pStroke);
+    }
+
     private void drawSpeedCruise(Canvas c) {
         setText(pReg, 40f, 0xE6FFFFFF, Paint.Align.CENTER);
         c.drawText("车速", 1200f, 176f, pReg);
@@ -313,16 +356,8 @@ public class HudView extends View {
         setText(pReg, 46f, 0xE6FFFFFF, Paint.Align.LEFT);
         c.drawText("km/h", 64f + w + 22f, 688f, pReg);
 
-        // 刻度
-        int lit = Math.min(40, Math.round(state.speedKmh / 5f));
-        pStroke.setStrokeWidth(2f);
-        pStroke.setStrokeCap(Paint.Cap.BUTT);
-        for (int i = 0; i <= 40; i++) {
-            float x = 70f + i * 22.5f;
-            float h = (i % 5 == 0) ? 16f : 7f;
-            pStroke.setColor(i <= lit ? 0x823AE2FF : 0x504A5E70);
-            c.drawLine(x, 762f, x, 762f - h, pStroke);
-        }
+        // 流光刻度
+        drawSpeedScaleFlow(c);
         setText(pMono, 19f, 0xB3FFFFFF, Paint.Align.LEFT);
         c.drawText("0", 64f, 794f, pMono);
         setText(pMono, 19f, 0xB3FFFFFF, Paint.Align.RIGHT);
@@ -423,9 +458,6 @@ public class HudView extends View {
             }
         }
 
-        pStroke.setColor(0x70345262);
-        pStroke.setStrokeWidth(2f);
-        c.drawLine(1102f, 726f, 2352f, 726f, pStroke);
     }
 
     private void drawIncident(Canvas c) {
