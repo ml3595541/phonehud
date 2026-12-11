@@ -54,6 +54,7 @@ public class HudState {
     public long lastBtFrameMs = 0L;
     public long lastWifiFrameMs = 0L;
     public boolean wifiConnected = false;
+    public boolean btConnected = false;
     public String wifiStatus = "";
     public int lastIcon = -1;
     public int lastNewIcon = -1;

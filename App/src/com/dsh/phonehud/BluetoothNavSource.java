@@ -26,6 +26,8 @@ public class BluetoothNavSource {
 
     public interface Listener {
         void onFrame();
+
+        void onStatus(boolean connected);
     }
 
     private final Context context;
@@ -103,6 +105,10 @@ public class BluetoothNavSource {
                 Log.d(TAG, "connecting " + mac);
                 client.connect();
                 socket = client;
+                state.btConnected = true;
+                if (listener != null) {
+                    listener.onStatus(true);
+                }
                 Log.d(TAG, "connected");
                 BufferedReader reader = new BufferedReader(new InputStreamReader(
                         client.getInputStream(), Charset.forName("UTF-8")));
@@ -116,6 +122,10 @@ public class BluetoothNavSource {
                     Log.w(TAG, "connect/read: " + t.getClass().getSimpleName());
                 }
             } finally {
+                state.btConnected = false;
+                if (listener != null) {
+                    listener.onStatus(false);
+                }
                 closeQuietly(client);
                 socket = null;
             }

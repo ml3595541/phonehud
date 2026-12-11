@@ -49,6 +49,8 @@ public class MainActivity extends Activity {
     private Button notifAction;
     private TextView batteryState;
     private Button batteryAction;
+    private TextView a11yState;
+    private Button a11yAction;
 
     private boolean pendingStart;
     private boolean btRequested;
@@ -271,6 +273,21 @@ public class MainActivity extends Activity {
                 });
         bg.state.setText("需要时在系统设置里允许");
         bg.action.setText("打开设置");
+
+        Row a11y = addRow(root, "无障碍保活",
+                "让系统把桥接当作辅助功能常驻，降低被后台清理概率",
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        try {
+                            startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
+                        } catch (Throwable t) {
+                            openAppDetails();
+                        }
+                    }
+                });
+        a11yState = a11y.state;
+        a11yAction = a11y.action;
 
         TextView note = new TextView(this);
         note.setText("保活：前台服务 + 常驻通知 + 开机自启 + 两分钟闹钟兜底 + 唤醒锁。\n"
@@ -558,8 +575,31 @@ public class MainActivity extends Activity {
         batteryState.setText(Build.VERSION.SDK_INT >= 23
                 ? (battery ? "已加入白名单" : "未加入") : "系统版本无需设置");
         batteryState.setTextColor(battery ? 0xFF00D67A : 0xFFFFBA28);
+
+        boolean a11y = isAccessibilityEnabled();
+        if (a11yState != null) {
+            a11yState.setText(a11y ? "已启用" : "未启用");
+            a11yState.setTextColor(a11y ? 0xFF00D67A : 0xFFFFBA28);
+            a11yAction.setText(a11y ? "已启用" : "去开启");
+            a11yAction.setEnabled(!a11y);
+        }
         batteryAction.setText(battery ? "已加入" : "去设置");
         batteryAction.setEnabled(!battery && Build.VERSION.SDK_INT >= 23);
+    }
+
+    private boolean isAccessibilityEnabled() {
+        try {
+            String enabled = Settings.Secure.getString(getContentResolver(),
+                    Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
+            if (enabled == null) {
+                return false;
+            }
+            String cls = KeepAliveAccessibilityService.class.getName();
+            return enabled.contains(getPackageName() + "/" + cls)
+                    || enabled.contains(getPackageName() + "/." + cls.substring(cls.lastIndexOf('.') + 1));
+        } catch (Throwable ignored) {
+            return false;
+        }
     }
 
     private void requestBtPermission() {

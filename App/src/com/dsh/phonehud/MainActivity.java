@@ -3,12 +3,14 @@ package com.dsh.phonehud;
 import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.app.admin.DevicePolicyManager;
 import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothDevice;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.content.ComponentName;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.net.wifi.WifiManager;
@@ -18,6 +20,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.PowerManager;
 import android.os.SystemClock;
 import android.provider.Settings;
 import android.text.InputType;
@@ -32,7 +35,10 @@ import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.RadioButton;
 import android.widget.RadioGroup;
+import android.widget.AdapterView;
+import android.widget.ArrayAdapter;
 import android.widget.ScrollView;
+import android.widget.Spinner;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -81,6 +87,12 @@ public class MainActivity extends Activity implements HudView.Listener {
     private boolean gpsRunning;
     private boolean batteryRegistered;
     private WifiManager.WifiLock wifiLock;
+    private DevicePolicyManager dpm;
+    private ComponentName screenAdmin;
+    private PowerManager.WakeLock wakeLock;
+    private boolean screenOffByApp;
+    private boolean everConnected;
+    private long disconnectedSince;
 
     private final Runnable ticker = new Runnable() {
         @Override
@@ -136,6 +148,7 @@ public class MainActivity extends Activity implements HudView.Listener {
                 }
             }
 
+            checkScreenPolicy();
             hud.invalidate();
             handler.postDelayed(this, 160L);
         }
@@ -157,6 +170,8 @@ public class MainActivity extends Activity implements HudView.Listener {
         super.onCreate(savedInstanceState);
 
         prefs = getSharedPreferences("hud", MODE_PRIVATE);
+        dpm = (DevicePolicyManager) getSystemService(DEVICE_POLICY_SERVICE);
+        screenAdmin = new ComponentName(this, ScreenAdminReceiver.class);
         state = new HudState();
         state.mirror = prefs.getBoolean("mirror", false);
         state.demoSpeed = prefs.getBoolean("demospeed", true);
@@ -185,12 +200,23 @@ public class MainActivity extends Activity implements HudView.Listener {
         btSource = new BluetoothNavSource(this, state, new BluetoothNavSource.Listener() {
             @Override
             public void onFrame() {
+                maybeWakeForConnection();
+                hud.postInvalidate();
+            }
+
+            @Override
+            public void onStatus(boolean connected) {
+                state.btConnected = connected;
+                if (connected) {
+                    maybeWakeForConnection();
+                }
                 hud.postInvalidate();
             }
         });
         wifiSource = new WifiNavSource(state, new WifiNavSource.Listener() {
             @Override
             public void onFrame() {
+                maybeWakeForConnection();
                 hud.postInvalidate();
             }
 
@@ -200,6 +226,7 @@ public class MainActivity extends Activity implements HudView.Listener {
                 state.wifiStatus = text;
                 if (connected) {
                     state.source = "wifi";
+                    maybeWakeForConnection();
                 }
                 hud.postInvalidate();
             }
@@ -339,6 +366,73 @@ public class MainActivity extends Activity implements HudView.Listener {
         }
     }
 
+    private void checkScreenPolicy() {
+        boolean enabled = prefs.getBoolean("screenOff", false);
+        boolean relevant = sourceMode == SRC_AUTO || sourceMode == SRC_WIFI
+                || sourceMode == SRC_BT;
+        if (!enabled || !relevant) {
+            screenOffByApp = false;
+            disconnectedSince = 0L;
+            return;
+        }
+        boolean connected = state.wifiConnected || state.btConnected;
+        if (connected) {
+            everConnected = true;
+            disconnectedSince = 0L;
+            if (screenOffByApp) {
+                wakeScreen();
+                screenOffByApp = false;
+            }
+            return;
+        }
+        if (!everConnected) {
+            return;
+        }
+        long now = SystemClock.elapsedRealtime();
+        if (disconnectedSince == 0L) {
+            disconnectedSince = now;
+            return;
+        }
+        int delaySec = prefs.getInt("screenOffDelay", 10);
+        if (!screenOffByApp && now - disconnectedSince >= Math.max(1, delaySec) * 1000L) {
+            try {
+                if (dpm != null && screenAdmin != null && dpm.isAdminActive(screenAdmin)) {
+                    dpm.lockNow();
+                    screenOffByApp = true;
+                }
+            } catch (Throwable ignored) {
+            }
+        }
+    }
+
+    private void maybeWakeForConnection() {
+        if (screenOffByApp && (state.wifiConnected || state.btConnected)) {
+            wakeScreen();
+            screenOffByApp = false;
+            disconnectedSince = 0L;
+        }
+    }
+
+    private void wakeScreen() {
+        try {
+            if (wakeLock == null) {
+                PowerManager power = (PowerManager) getSystemService(POWER_SERVICE);
+                if (power == null) {
+                    return;
+                }
+                wakeLock = power.newWakeLock(
+                        PowerManager.SCREEN_BRIGHT_WAKE_LOCK
+                                | PowerManager.ACQUIRE_CAUSES_WAKEUP,
+                        "PhoneHUD:wake");
+                wakeLock.setReferenceCounted(false);
+            }
+            if (!wakeLock.isHeld()) {
+                wakeLock.acquire(5000L);
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
     private void startGps() {
         if (gpsRunning) {
             return;
@@ -420,7 +514,44 @@ public class MainActivity extends Activity implements HudView.Listener {
         box.setPadding(pad, pad, pad, pad);
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(true);
+        scroll.setBackgroundColor(0xFF04070B);
+        box.setBackgroundColor(0xFF04070B);
         scroll.addView(box);
+
+        final AlertDialog[] dialogRef = new AlertDialog[1];
+        LinearLayout header = new LinearLayout(this);
+        header.setOrientation(LinearLayout.HORIZONTAL);
+        header.setGravity(android.view.Gravity.CENTER_VERTICAL);
+
+        Button home = new Button(this);
+        home.setText("← 主页");
+        home.setTextColor(0xFF3AE2FF);
+        home.setTextSize(14f);
+        home.setBackgroundColor(0xFF0B1620);
+        home.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                if (dialogRef[0] != null) {
+                    dialogRef[0].dismiss();
+                }
+            }
+        });
+        header.addView(home);
+
+        TextView pageTitle = new TextView(this);
+        pageTitle.setText("  设置 / SETTINGS");
+        pageTitle.setTextColor(0xFFECF6FF);
+        pageTitle.setTextSize(20f);
+        pageTitle.setTypeface(null, android.graphics.Typeface.BOLD);
+        header.addView(pageTitle);
+        box.addView(header);
+
+        TextView sectionDisplay = new TextView(this);
+        sectionDisplay.setText("显示与数据源");
+        sectionDisplay.setTextColor(0xFF3AE2FF);
+        sectionDisplay.setTextSize(14f);
+        sectionDisplay.setPadding(0, dp(14), 0, dp(2));
+        box.addView(sectionDisplay);
 
         CheckBox mirror = new CheckBox(this);
         mirror.setText("镜像模式（前挡风反射）");
@@ -575,6 +706,13 @@ public class MainActivity extends Activity implements HudView.Listener {
         });
 
         box.addView(mirror);
+
+        TextView sectionBoot = new TextView(this);
+        sectionBoot.setText("开机与权限");
+        sectionBoot.setTextColor(0xFF3AE2FF);
+        sectionBoot.setTextSize(14f);
+        sectionBoot.setPadding(0, dp(14), 0, dp(2));
+        box.addView(sectionBoot);
         box.addView(bootStart);
 
         TextView bootNote = new TextView(this);
@@ -602,6 +740,129 @@ public class MainActivity extends Activity implements HudView.Listener {
         });
         box.addView(overlay);
 
+        Button locPerm = new Button(this);
+        boolean locOk = checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)
+                == PackageManager.PERMISSION_GRANTED;
+        locPerm.setText(locOk ? "定位权限：已授权" : "定位权限：未授权，点击授权");
+        locPerm.setTextColor(0xFFECF6FF);
+        locPerm.setTextSize(14f);
+        locPerm.setEnabled(!locOk);
+        locPerm.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                requestPermissions(new String[]{
+                        Manifest.permission.ACCESS_FINE_LOCATION,
+                        Manifest.permission.ACCESS_COARSE_LOCATION
+                }, REQ_LOCATION);
+            }
+        });
+        box.addView(locPerm);
+
+        Button btPerm = new Button(this);
+        boolean btOk = Build.VERSION.SDK_INT < 31
+                || checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT)
+                == PackageManager.PERMISSION_GRANTED;
+        btPerm.setText(btOk ? "蓝牙权限：已授权" : "蓝牙权限：未授权，点击授权");
+        btPerm.setTextColor(0xFFECF6FF);
+        btPerm.setTextSize(14f);
+        btPerm.setEnabled(!btOk);
+        btPerm.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                if (Build.VERSION.SDK_INT >= 31) {
+                    requestPermissions(new String[]{Manifest.permission.BLUETOOTH_CONNECT}, REQ_BT);
+                } else {
+                    pickBluetoothDevice();
+                }
+            }
+        });
+        box.addView(btPerm);
+
+        TextView sectionPower = new TextView(this);
+        sectionPower.setText("断开与电源");
+        sectionPower.setTextColor(0xFF3AE2FF);
+        sectionPower.setTextSize(14f);
+        sectionPower.setPadding(0, dp(14), 0, dp(2));
+        box.addView(sectionPower);
+
+        CheckBox screenOff = new CheckBox(this);
+        screenOff.setText("WiFi+蓝牙都断开后自动熄屏");
+        screenOff.setTextColor(0xFFECF6FF);
+        screenOff.setTextSize(15f);
+        screenOff.setChecked(prefs.getBoolean("screenOff", false));
+        screenOff.setOnCheckedChangeListener(new android.widget.CompoundButton.OnCheckedChangeListener() {
+            @Override
+            public void onCheckedChanged(android.widget.CompoundButton buttonView, boolean isChecked) {
+                prefs.edit().putBoolean("screenOff", isChecked).apply();
+            }
+        });
+        box.addView(screenOff);
+
+        LinearLayout delayRow = new LinearLayout(this);
+        delayRow.setOrientation(LinearLayout.HORIZONTAL);
+        delayRow.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        TextView delayLabel = new TextView(this);
+        delayLabel.setText("断开后等待");
+        delayLabel.setTextColor(0xFF7E94A8);
+        delayLabel.setTextSize(14f);
+        delayRow.addView(delayLabel);
+
+        final int[] delays = new int[]{5, 10, 30, 60, 120};
+        Spinner delaySpinner = new Spinner(this);
+        String[] delayTexts = new String[]{"5 秒", "10 秒", "30 秒", "60 秒", "2 分钟"};
+        ArrayAdapter<String> delayAdapter = new ArrayAdapter<>(this,
+                android.R.layout.simple_spinner_dropdown_item, delayTexts);
+        delaySpinner.setAdapter(delayAdapter);
+        int savedDelay = prefs.getInt("screenOffDelay", 10);
+        int selected = 1;
+        for (int i = 0; i < delays.length; i++) {
+            if (delays[i] == savedDelay) {
+                selected = i;
+            }
+        }
+        delaySpinner.setSelection(selected);
+        delaySpinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+            @Override
+            public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
+                prefs.edit().putInt("screenOffDelay", delays[position]).apply();
+            }
+
+            @Override
+            public void onNothingSelected(AdapterView<?> parent) {
+            }
+        });
+        delayRow.addView(delaySpinner);
+        box.addView(delayRow);
+
+        Button admin = new Button(this);
+        boolean active = dpm != null && dpm.isAdminActive(screenAdmin);
+        admin.setText(active ? "自动熄屏权限：已授权" : "授予自动熄屏权限（设备管理员）");
+        admin.setTextColor(0xFFECF6FF);
+        admin.setTextSize(14f);
+        admin.setEnabled(!active);
+        admin.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                try {
+                    Intent intent = new Intent(DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN);
+                    intent.putExtra(DevicePolicyManager.EXTRA_DEVICE_ADMIN, screenAdmin);
+                    intent.putExtra(DevicePolicyManager.EXTRA_ADD_EXPLANATION,
+                            "仅用于车机断开后自动锁定/熄屏");
+                    startActivity(intent);
+                } catch (Throwable t) {
+                    Toast.makeText(MainActivity.this, "无法打开设备管理员设置",
+                            Toast.LENGTH_LONG).show();
+                }
+            }
+        });
+        box.addView(admin);
+
+        TextView sectionSource = new TextView(this);
+        sectionSource.setText("导航数据源");
+        sectionSource.setTextColor(0xFF3AE2FF);
+        sectionSource.setTextSize(14f);
+        sectionSource.setPadding(0, dp(14), 0, dp(2));
+        box.addView(sectionSource);
         box.addView(sourceGroup);
         box.addView(demoSpeed);
         box.addView(btPick);
@@ -611,11 +872,10 @@ public class MainActivity extends Activity implements HudView.Listener {
         box.addView(note);
 
         AlertDialog dialog = new AlertDialog.Builder(this,
-                android.R.style.Theme_Material_Dialog_Alert)
-                .setTitle("HUD 设置")
+                android.R.style.Theme_Material_NoActionBar_Fullscreen)
                 .setView(scroll)
-                .setNegativeButton("关闭", null)
                 .create();
+        dialogRef[0] = dialog;
         dialog.setOnDismissListener(new android.content.DialogInterface.OnDismissListener() {
             @Override
             public void onDismiss(android.content.DialogInterface d) {
@@ -623,6 +883,12 @@ public class MainActivity extends Activity implements HudView.Listener {
             }
         });
         dialog.show();
+        Window window = dialog.getWindow();
+        if (window != null) {
+            window.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0xFF04070B));
+            window.setLayout(WindowManager.LayoutParams.MATCH_PARENT,
+                    WindowManager.LayoutParams.MATCH_PARENT);
+        }
     }
 
     private void applySource() {

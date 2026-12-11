@@ -57,6 +57,7 @@ public class HudView extends View {
     private final Path path = new Path();
     private final RectF rect = new RectF();
     private final GestureDetector gestures;
+    private final RectF settingsButton = new RectF(250f, 146f, 382f, 184f);
 
     public HudView(Context context, HudState state, Listener listener) {
         super(context);
@@ -79,7 +80,7 @@ public class HudView extends View {
 
             @Override
             public void onLongPress(MotionEvent e) {
-                listener.onOpenSettings();
+                // 设置改为“车速”旁的按钮，长按不再呼出
             }
         });
         setBackgroundColor(BG);
@@ -117,6 +118,18 @@ public class HudView extends View {
 
     @Override
     public boolean onTouchEvent(MotionEvent event) {
+        if (event.getAction() == MotionEvent.ACTION_UP) {
+            float s = Math.min(getWidth() / 2400f, getHeight() / 1080f);
+            float x = (event.getX() - (getWidth() - 2400f * s) / 2f) / s;
+            float y = (event.getY() - (getHeight() - 1080f * s) / 2f) / s;
+            if (state.mirror) {
+                x = 2400f - x;
+            }
+            if (settingsButton.contains(x, y)) {
+                listener.onOpenSettings();
+                return true;
+            }
+        }
         gestures.onTouchEvent(event);
         return true;
     }
@@ -222,6 +235,17 @@ public class HudView extends View {
         c.drawRect(2332f, 67f, 2337f, 77f, pFill);
     }
 
+    private void drawSettingsButton(Canvas c) {
+        rect.set(settingsButton);
+        pFill.setColor(0xCC0B1620);
+        c.drawRoundRect(rect, 10f, 10f, pFill);
+        pStroke.setColor(0xAA3AE2FF);
+        pStroke.setStrokeWidth(1.5f);
+        c.drawRoundRect(rect, 10f, 10f, pStroke);
+        setText(pText, 21f, 0xFF3AE2FF, Paint.Align.CENTER);
+        spaced(c, "设置", settingsButton.centerX(), settingsButton.centerY() + 2f, pText, 4.5f);
+    }
+
     private void drawSpeedScaleFlow(Canvas c) {
         float x0 = 70f;
         float x1 = 970f;
@@ -283,6 +307,7 @@ public class HudView extends View {
     }
 
     private void drawSpeedCruise(Canvas c) {
+        drawSettingsButton(c);
         setText(pReg, 40f, 0xE6FFFFFF, Paint.Align.CENTER);
         c.drawText("车速", 1200f, 176f, pReg);
         setText(pText, 22f, 0xB3FFFFFF, Paint.Align.CENTER);
@@ -349,6 +374,7 @@ public class HudView extends View {
     }
 
     private void drawSpeed(Canvas c) {
+        drawSettingsButton(c);
         pFill.setColor(0xE63AE2FF);
         c.drawRect(64f, 146f, 70f, 184f, pFill);
 

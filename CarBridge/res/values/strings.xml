@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">车机桥接插件</string>
+    <string name="accessibility_desc">仅用于保持车机桥接服务运行，不读取屏幕内容。</string>
 </resources>
