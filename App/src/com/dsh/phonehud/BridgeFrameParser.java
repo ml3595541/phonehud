@@ -135,9 +135,14 @@ final class BridgeFrameParser {
             JSONObject root = new JSONObject(json);
             boolean enabled = root.optBoolean("drive_way_enabled", false);
             JSONArray info = root.optJSONArray("drive_way_info");
-            if (!enabled || info == null || info.length() == 0) {
+            if (!enabled) {
                 state.lanes.clear();
                 state.lastLaneMs = 0L;
+                state.laneAnchorDistance = 0f;
+                return;
+            }
+            if (info == null || info.length() == 0) {
+                // 高德有时会先发 enabled=true、info 暂空的一帧；保留上一组车道，避免提前退出。
                 return;
             }
             java.util.List<HudState.Lane> lanes = new java.util.ArrayList<>();
@@ -152,14 +157,21 @@ final class BridgeFrameParser {
                         || "1".equals(String.valueOf(item.opt("trafficLaneAdvised")));
                 lanes.add(new HudState.Lane(icon, advised, icon >= 15));
             }
+            boolean wasEmpty = state.lanes.isEmpty();
             state.lanes.clear();
             state.lanes.addAll(lanes);
             state.lastLaneMs = state.lanes.isEmpty() ? 0L
                     : android.os.SystemClock.elapsedRealtime();
+            if (!state.lanes.isEmpty()
+                    && (wasEmpty || state.laneAnchorDistance <= 0f
+                    || state.distanceM > state.laneAnchorDistance + 120f)) {
+                state.laneAnchorDistance = state.distanceM;
+            }
         } catch (Throwable t) {
             Log.w(TAG, "lane parse: " + t.getClass().getSimpleName());
             state.lanes.clear();
             state.lastLaneMs = 0L;
+            state.laneAnchorDistance = 0f;
         }
     }
 

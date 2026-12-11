@@ -43,6 +43,7 @@ public class HudState {
     public long lastLaneMs = 0L;
     public int laneFrames = 0;
     public String lastLaneData = "";
+    public float laneAnchorDistance = 0f;
 
     /** 13011 前方有序分段：status 1绿 2黄 3/4红；km 为段长 */
     public static class TmcSegment {

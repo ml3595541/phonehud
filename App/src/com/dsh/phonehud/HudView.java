@@ -781,9 +781,19 @@ public class HudView extends View {
     }
 
     private boolean hasLanes() {
-        return state.navLinked
-                && !state.lanes.isEmpty()
-                && android.os.SystemClock.elapsedRealtime() - state.lastLaneMs < 8000L;
+        if (!state.navLinked || state.lanes.isEmpty() || state.lastLaneMs == 0L) {
+            return false;
+        }
+        long age = android.os.SystemClock.elapsedRealtime() - state.lastLaneMs;
+        if (age > 15000L) {
+            return false;
+        }
+        // 已经进入下一段路（距离明显变大）时，车道数据已过期。
+        if (state.laneAnchorDistance > 0f
+                && state.distanceM > state.laneAnchorDistance + 120f) {
+            return false;
+        }
+        return true;
     }
 
     private void updateLaneSnapshot(boolean target) {
@@ -998,7 +1008,7 @@ public class HudView extends View {
         float half = length / 2f;
         float headLen = length * 0.22f;
         float headHalf = width * 0.72f;
-        float stroke = Math.max(11f, width * 0.30f);
+        float stroke = Math.max(20f, width * 0.60f);
         pStroke.setColor(color);
         pStroke.setStrokeWidth(stroke);
         pStroke.setStrokeCap(Paint.Cap.ROUND);
@@ -1069,7 +1079,7 @@ public class HudView extends View {
         }
         int dim = 0x303AE2FF;
         float half = length / 2f;
-        float stroke = Math.max(11f, width * 0.30f);
+        float stroke = Math.max(20f, width * 0.60f);
         float headLen = width * 0.82f;
         float headHalf = width * 0.72f;
         float branchY = cy - length * 0.10f;
