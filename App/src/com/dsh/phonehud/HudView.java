@@ -825,7 +825,7 @@ public class HudView extends View {
         float x0 = 1102f;
         float x1 = 2352f;
         float spacing = (x1 - x0) / n;
-        float arrowLength = n <= 5 ? 410f : (n == 6 ? 370f : 340f);
+        float arrowLength = n <= 3 ? 560f : (n <= 5 ? 540f : (n == 6 ? 480f : 420f));
         float arrowWidth = Math.max(42f, Math.min(96f, spacing * 0.38f));
         float center = (x0 + x1) / 2f;
         boolean anyAdvised = false;
@@ -868,7 +868,7 @@ public class HudView extends View {
                     pStroke.clearShadowLayer();
                     pFill.clearShadowLayer();
                 }
-                drawLaneArrow(c, cx + offset, 470f, directions[d], color,
+                drawLaneArrow(c, cx + offset, 452f, directions[d], color,
                         laneWidth, arrowLength);
             }
         }
@@ -999,7 +999,8 @@ public class HudView extends View {
             float side = kind == 1 ? -1f : 1f;
             float shaftX = cx - side * width * 0.55f;
             float topY = cy - length * 0.24f;
-            float armX = cx + side * length * 0.24f;
+            float armX = cx + side * width * 1.15f;
+            headLen = width * 0.82f;
             path.reset();
             path.moveTo(shaftX, cy + half);
             path.lineTo(shaftX, topY);
