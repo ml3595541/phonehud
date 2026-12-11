@@ -6,8 +6,8 @@ cd "$(dirname "$0")"
 SDK="${ANDROID_SDK:-/vol1/@appshare/fn-deepseek-harness/okcar编译/android-sdk}"
 BT="$SDK/build-tools/35.0.0"
 AJ="$SDK/platforms/android-33/android.jar"
-VERSION="2.1.7"
-CODE="217"
+VERSION="2.1.8"
+CODE="218"
 
 if [ ! -f "$AJ" ]; then
   echo "找不到 android.jar: $AJ" >&2

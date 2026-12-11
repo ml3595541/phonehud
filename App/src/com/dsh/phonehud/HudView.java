@@ -842,37 +842,41 @@ public class HudView extends View {
                 break;
             }
         }
-        int targetKind = maneuverLaneKind();
-        boolean fallbackMatch = false;
-        if (!anyAdvised) {
-            for (HudState.Lane lane : lanes) {
-                if (laneMatches(laneKind(lane.icon), targetKind)) {
-                    fallbackMatch = true;
-                    break;
-                }
-            }
-        }
         for (int i = 0; i < n; i++) {
             HudState.Lane lane = lanes.get(i);
             float cx = center + (i - (n - 1) / 2f) * spacing;
-            int kind = laneKind(lane.icon);
-            boolean bright;
-            if (anyAdvised) {
-                bright = lane.advised;
-            } else if (fallbackMatch) {
-                bright = laneMatches(kind, targetKind);
-            } else {
-                bright = true;
+            int[] directions = laneDirections(lane.icon);
+            boolean[] active = laneActive(lane.icon, directions.length);
+            int count = directions.length;
+            float arrowScale = scale * (count >= 3 ? 0.55f : (count == 2 ? 0.68f : 1f));
+            for (int d = 0; d < count; d++) {
+                float offset;
+                if (count == 1) {
+                    offset = 0f;
+                } else if (count == 2) {
+                    offset = (d == 0 ? -1f : 1f) * spacing * 0.17f;
+                } else {
+                    offset = (d - 1) * spacing * 0.22f;
+                }
+                boolean enabled = lane.enabled && active[d];
+                int color;
+                if (!enabled) {
+                    color = 0x303AE2FF;
+                } else if (anyAdvised && !lane.advised) {
+                    color = 0x993AE2FF;
+                } else {
+                    color = 0xFF3AE2FF;
+                }
+                boolean glow = enabled && lane.advised;
+                if (glow) {
+                    pStroke.setShadowLayer(24f, 0f, 0f, 0xAA3AE2FF);
+                    pFill.setShadowLayer(24f, 0f, 0f, 0xAA3AE2FF);
+                } else {
+                    pStroke.clearShadowLayer();
+                    pFill.clearShadowLayer();
+                }
+                drawLaneArrow(c, cx + offset, 470f, directions[d], color, arrowScale);
             }
-            int color = bright ? 0xFF3AE2FF : 0x403AE2FF;
-            if (bright) {
-                pStroke.setShadowLayer(24f, 0f, 0f, 0xAA3AE2FF);
-                pFill.setShadowLayer(24f, 0f, 0f, 0xAA3AE2FF);
-            } else {
-                pStroke.clearShadowLayer();
-                pFill.clearShadowLayer();
-            }
-            drawLaneArrow(c, cx, 470f, kind, color, scale);
         }
         pStroke.clearShadowLayer();
         pFill.clearShadowLayer();
@@ -908,6 +912,60 @@ public class HudView extends View {
             return kind == 3 || kind == 4;
         }
         return false;
+    }
+
+    private int[] laneDirections(int icon) {
+        switch (icon) {
+            case 1: case 16: return new int[]{1};
+            case 2: case 17: return new int[]{0, 1};
+            case 3: case 18: return new int[]{2};
+            case 4: case 19: return new int[]{0, 2};
+            case 5: case 20: return new int[]{3};
+            case 6: case 21: return new int[]{1, 2};
+            case 7: case 22: return new int[]{1, 0, 2};
+            case 8: case 23: return new int[]{4};
+            case 9: case 24: return new int[]{3, 0};
+            case 10: case 25: return new int[]{0, 4};
+            case 11: case 26: return new int[]{3, 1};
+            case 12: case 27: return new int[]{2, 4};
+            case 30: case 31: return new int[]{0, 1};
+            case 32: case 33: return new int[]{0, 2};
+            case 34: case 35: return new int[]{1, 2};
+            case 36: case 37: case 38: return new int[]{1, 0, 2};
+            case 39: case 40: return new int[]{3, 0};
+            case 41: case 42: return new int[]{0, 4};
+            case 43: case 44: case 48: return new int[]{1, 3};
+            case 45: case 46: return new int[]{2, 4};
+            case 47: return new int[]{1, 4};
+            default: return new int[]{0};
+        }
+    }
+
+    private boolean[] laneActive(int icon, int count) {
+        boolean[] all = new boolean[count];
+        java.util.Arrays.fill(all, true);
+        switch (icon) {
+            case 30: return new boolean[]{true, false};
+            case 31: return new boolean[]{false, true};
+            case 32: return new boolean[]{true, false};
+            case 33: return new boolean[]{false, true};
+            case 34: return new boolean[]{true, false};
+            case 35: return new boolean[]{false, true};
+            case 36: return new boolean[]{false, true, false};
+            case 37: return new boolean[]{true, false, false};
+            case 38: return new boolean[]{false, false, true};
+            case 39: return new boolean[]{false, true};
+            case 40: return new boolean[]{true, false};
+            case 41: return new boolean[]{true, false};
+            case 42: return new boolean[]{false, true};
+            case 43: return new boolean[]{true, false};
+            case 44: return new boolean[]{false, true};
+            case 45: return new boolean[]{true, false};
+            case 46: return new boolean[]{false, true};
+            case 47: return new boolean[]{false, false, true};
+            case 48: return new boolean[]{false, true};
+            default: return all;
+        }
     }
 
     private int laneKind(int icon) {

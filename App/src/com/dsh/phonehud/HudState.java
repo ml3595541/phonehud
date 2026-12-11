@@ -30,10 +30,12 @@ public class HudState {
     public static class Lane {
         public final int icon;
         public final boolean advised;
+        public final boolean enabled;
 
-        public Lane(int icon, boolean advised) {
+        public Lane(int icon, boolean advised, boolean enabled) {
             this.icon = icon;
             this.advised = advised;
+            this.enabled = enabled;
         }
     }
 
