@@ -1,7 +1,7 @@
-# 车机桥接插件 · CarBridge 2.1.18
+# 车机桥接插件 · CarBridge 2.1.19
 
 车机端 App：监听高德车机版的 `AUTONAVI_STANDARD_BROADCAST_SEND` 广播，把每条广播序列化成 JSON，
-通过**蓝牙 SPP** 或 **WiFi TCP** 发给手机 HUD（`com.dsh.phonehud` 2.1.18+）。
+通过**蓝牙 SPP** 或 **WiFi TCP** 发给手机 HUD（`com.dsh.phonehud` 2.1.19+）。
 
 ```
 高德车机版 --广播--> CarBridge --蓝牙 SPP--> 手机 HUD
@@ -19,8 +19,8 @@
 APK：
 
 ```
-out/CarBridge-2.1.18.apk
-../versions/CarBridge-2.1.18-<时间>.apk
+out/CarBridge-2.1.19.apk
+../versions/CarBridge-2.1.19-<时间>.apk
 ```
 
 ## 权限页
@@ -53,7 +53,7 @@ out/CarBridge-2.1.18.apk
 3. 界面会显示车机蓝牙名/MAC、手机热点 IP、端口 19800；
    - 先把权限页四项都处理成已授权/已加入；
 4. 手机系统蓝牙里配对这台车机；
-5. 手机装 HUD 2.1.18：
+5. 手机装 HUD 2.1.19：
    - 蓝牙：导航来源选「蓝牙车机」→「选择车机蓝牙」；
    - WiFi：导航来源选「自动（WiFi + 蓝牙）」或「WiFi 车机」；CarBridge 里填手机热点 IP 和 19800；
 6. 车机高德车机版开始导航，HUD 会显示车速/限速/转向/距离/路名/ETA。
@@ -96,7 +96,7 @@ CarBridge/
 │   ├── BridgeService.java  前台服务 + 广播接收
 │   ├── BluetoothServer.java SPP 服务端
 │   └── WifiClient.java      TCP 客户端（连手机 19800）
-└── out/CarBridge-2.1.18.apk
+└── out/CarBridge-2.1.19.apk
 ```
 
 ## 排查

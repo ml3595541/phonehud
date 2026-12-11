@@ -32,13 +32,13 @@ def head(d, tip, base_c, half, color):
         d.polygon([tip, (base_c[0]-half, base_c[1]), (base_c[0]+half, base_c[1])], fill=color)
 
 def draw_icon(d, kind, cx, cy, width=78, length=300, color=CYAN):
-    half=length/2; stroke=max(10,int(width*0.60)); hl=length*0.44; hh=hl*0.36397023
+    half=length/2; stroke=max(10,int(width*0.60)); hl=length*0.44; hh=hl*0.46630766
     if kind=='straight':
         d.line([(cx,cy+half),(cx,cy-half+hl)],fill=color,width=stroke)
         d.polygon([(cx,cy-half),(cx-hh,cy-half+hl),(cx+hh,cy-half+hl)],fill=color)
     elif kind in ('left','right'):
         side=-1 if kind=='left' else 1
-        sx=cx-side*width*.55; top=cy-length*.24; arm=cx+side*width*1.15; head_len=width*2.20; head_half=head_len*0.36397023
+        sx=cx-side*width*.55; top=cy-length*.24; arm=cx+side*width*1.15; head_len=width*2.20; head_half=head_len*0.46630766
         d.line([(sx,cy+half),(sx,top),(arm,top)],fill=color,width=stroke,joint='curve')
         d.polygon([(arm+side*head_len,top),(arm,top-head_half),(arm,top+head_half)],fill=color)
     elif kind in ('uturn_left','uturn_right'):
@@ -75,7 +75,7 @@ def draw_icon(d, kind, cx, cy, width=78, length=300, color=CYAN):
             d.polygon([(cx,cy-half),(cx-hh,cy-half+hl),(cx+hh,cy-half+hl)],fill=color)
         else:
             d.line([(cx,cy+half),(cx,branchY)],fill=color,width=stroke)
-        branch_head_half = width*2.20*0.36397023
+        branch_head_half = width*2.20*0.46630766
         for side in dirs:
             d.line([(cx,branchY),(cx+side*arm,branchY)],fill=color,width=stroke,joint='curve')
             d.polygon([(cx+side*(arm+width*2.20),branchY),(cx+side*arm,branchY-branch_head_half),(cx+side*arm,branchY+branch_head_half)],fill=color)
@@ -85,7 +85,7 @@ def main():
     for x in range(0,W,120): d.line([(x,0),(x,H)],fill=(90,160,190,10))
     for y in range(0,H,120): d.line([(0,y),(W,y)],fill=(90,160,190,10))
     text(d,'PhoneHUD  车道箭头图标总览',70,55,46,WHITE)
-    text(d,'2.1.15 · 三角加大 / 线宽加粗 / 组合箭头单图标',70,115,24,(110,180,205))
+    text(d,'2.1.19 - 50度三角 / 线宽加粗 / 组合箭头单图标',70,115,24,(110,180,205))
     items=[
         ('straight','直行'),('left','左转'),('right','右转'),
         ('uturn_left','左掉头'),('uturn_right','右掉头'),

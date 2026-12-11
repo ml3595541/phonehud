@@ -58,7 +58,7 @@ public class HudView extends View {
     private final Path path = new Path();
     private final RectF rect = new RectF();
     private final GestureDetector gestures;
-    private static final float TAN_20 = 0.36397023f;
+    private static final float TAN_25 = 0.46630766f;
     private final RectF settingsButton = new RectF(270f, 146f, 402f, 184f);
     private float laneMix = 0f;
     private long laneMixMs = 0L;
@@ -1004,7 +1004,7 @@ public class HudView extends View {
                                float width, float length) {
         float half = length / 2f;
         float headLen = length * 0.44f;
-        float headHalf = headLen * TAN_20;
+        float headHalf = headLen * TAN_25;
         float stroke = Math.max(20f, width * 0.60f);
         pStroke.setColor(color);
         pStroke.setStrokeWidth(stroke);
@@ -1018,7 +1018,7 @@ public class HudView extends View {
             float topY = cy - length * 0.24f;
             float armX = cx + side * width * 1.15f;
             headLen = width * 2.20f;
-            headHalf = headLen * TAN_20;
+            headHalf = headLen * TAN_25;
             path.reset();
             path.moveTo(shaftX, cy + half);
             path.lineTo(shaftX, topY);
@@ -1091,7 +1091,7 @@ public class HudView extends View {
         float half = length / 2f;
         float stroke = Math.max(20f, width * 0.60f);
         float headLen = width * 2.20f;
-        float headHalf = headLen * TAN_20;
+        float headHalf = headLen * TAN_25;
         float branchY = cy - length * 0.10f;
         float arm = width * 1.15f;
         pStroke.setStrokeWidth(stroke);
