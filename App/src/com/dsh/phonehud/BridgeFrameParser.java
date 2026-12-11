@@ -108,22 +108,30 @@ final class BridgeFrameParser {
                 state.limitKnown = true;
             }
 
-            int curSpeed = getInt(ex, "CUR_SPEED");
-            if (curSpeed >= 0 && curSpeed < 300) {
-                state.speedKmh = curSpeed;
-                state.carSpeedValid = true;
-                state.lastCarSpeedMs = android.os.SystemClock.elapsedRealtime();
-            }
+            updateCarSpeed(ex, state);
 
-            int camera = getInt(ex, "CAMERA_DIST");
-            if (camera > 0) {
-                state.cameraDistM = camera;
+            boolean cameraPayload = ex.has("CAMERA_DIST") || ex.has("CAMERA_SPEED")
+                    || ex.has("CAMERA_TYPE") || ex.has("CAMERA_INDEX");
+            if (cameraPayload) {
+                state.lastCameraMs = android.os.SystemClock.elapsedRealtime();
+                int camera = getInt(ex, "CAMERA_DIST");
+                int cameraSpeed = getInt(ex, "CAMERA_SPEED");
+                if (camera <= 0 && cameraSpeed <= 0) {
+                    state.cameraDistM = 0;
+                    state.cameraSpeedKmh = 0;
+                    state.cameraType = 0;
+                } else {
+                    state.cameraDistM = Math.max(0, camera);
+                    if (cameraSpeed > 0) {
+                        state.cameraSpeedKmh = cameraSpeed;
+                        if (!state.limitKnown) {
+                            state.limit = cameraSpeed;
+                            state.limitKnown = true;
+                        }
+                    }
+                    state.cameraType = getInt(ex, "CAMERA_TYPE");
+                }
             }
-            int cameraSpeed = getInt(ex, "CAMERA_SPEED");
-            if (cameraSpeed > 0) {
-                state.cameraSpeedKmh = cameraSpeed;
-            }
-            state.cameraType = getInt(ex, "CAMERA_TYPE");
             state.nextSegRemainM = getInt(ex, "NEXT_SEG_REMAIN_DIS");
 
             state.demo = false;
@@ -136,16 +144,32 @@ final class BridgeFrameParser {
         }
     }
 
+    private static void updateCarSpeed(JSONObject ex, HudState state) {
+        if (!ex.has("CUR_SPEED")) {
+            return;
+        }
+        int speed = getInt(ex, "CUR_SPEED");
+        if (speed < 0 || speed >= 300) {
+            return;
+        }
+        long now = android.os.SystemClock.elapsedRealtime();
+        if (speed > 0) {
+            state.speedKmh = speed;
+            state.carSpeedValid = true;
+            state.lastCarSpeedMs = now;
+            state.lastNonZeroCarSpeedMs = now;
+        } else if (now - state.lastNonZeroCarSpeedMs > 3000L) {
+            state.speedKmh = 0f;
+            state.carSpeedValid = true;
+            state.lastCarSpeedMs = now;
+        }
+    }
+
     private static void parseCruise(JSONObject ex, HudState state) {
         state.cruise = true;
         state.navLinked = true;
         state.demo = false;
-        int speed = getInt(ex, "CUR_SPEED");
-        if (speed >= 0 && speed < 300) {
-            state.speedKmh = speed;
-            state.carSpeedValid = true;
-            state.lastCarSpeedMs = android.os.SystemClock.elapsedRealtime();
-        }
+        updateCarSpeed(ex, state);
         String road = getString(ex, "CUR_ROAD_NAME");
         if (road.isEmpty()) {
             road = getString(ex, "ROAD_NAME");
@@ -157,15 +181,28 @@ final class BridgeFrameParser {
             state.limit = limit;
             state.limitKnown = true;
         }
-        int camera = getInt(ex, "CAMERA_DIST");
-        if (camera > 0) {
-            state.cameraDistM = camera;
+        boolean cameraPayload = ex.has("CAMERA_DIST") || ex.has("CAMERA_SPEED")
+                || ex.has("CAMERA_TYPE") || ex.has("CAMERA_INDEX");
+        if (cameraPayload) {
+            state.lastCameraMs = android.os.SystemClock.elapsedRealtime();
+            int camera = getInt(ex, "CAMERA_DIST");
+            int cameraSpeed = getInt(ex, "CAMERA_SPEED");
+            if (camera <= 0 && cameraSpeed <= 0) {
+                state.cameraDistM = 0;
+                state.cameraSpeedKmh = 0;
+                state.cameraType = 0;
+            } else {
+                state.cameraDistM = Math.max(0, camera);
+                if (cameraSpeed > 0) {
+                    state.cameraSpeedKmh = cameraSpeed;
+                    if (!state.limitKnown) {
+                        state.limit = cameraSpeed;
+                        state.limitKnown = true;
+                    }
+                }
+                state.cameraType = getInt(ex, "CAMERA_TYPE");
+            }
         }
-        int cameraSpeed = getInt(ex, "CAMERA_SPEED");
-        if (cameraSpeed > 0) {
-            state.cameraSpeedKmh = cameraSpeed;
-        }
-        state.cameraType = getInt(ex, "CAMERA_TYPE");
     }
 
     private static void parseExit12011(JSONObject ex, HudState state) {
@@ -198,6 +235,7 @@ final class BridgeFrameParser {
 
     private static void parseInterval(JSONObject ex, HudState state) {
         state.intervalActive = true;
+        state.lastIntervalMs = android.os.SystemClock.elapsedRealtime();
         state.intervalAvgSpeed = getInt(ex, "AVERAGE_SPEED");
         state.intervalLimit = getInt(ex, "LIMITED_SPEED");
         state.intervalStartText = getString(ex, "START_DISTANCE_TEXT");

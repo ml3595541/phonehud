@@ -59,7 +59,10 @@ public class HudView extends View {
     private final RectF rect = new RectF();
     private final GestureDetector gestures;
     private static final float TAN_25 = 0.46630766f;
-    private final RectF settingsButton = new RectF(270f, 146f, 402f, 184f);
+    private final java.util.HashMap<Integer, android.graphics.Bitmap> laneBitmaps =
+            new java.util.HashMap<>();
+    private final Paint lanePaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+    private final RectF settingsButton = new RectF(270f, 108f, 534f, 184f);
     private float laneMix = 0f;
     private long laneMixMs = 0L;
     private List<HudState.Lane> laneSnapshot = new ArrayList<>();
@@ -109,8 +112,15 @@ public class HudView extends View {
         drawBackground(canvas);
         drawTopBar(canvas);
         if (state.cruise && state.navLinked) {
-            drawSpeedCruise(canvas);
-            drawLights(canvas);
+            if (hasLanes()) {
+                drawSpeed(canvas);
+                drawCruiseLanes(canvas);
+                drawCruiseRoad(canvas);
+                drawLights(canvas);
+            } else {
+                drawSpeedCruise(canvas);
+                drawLights(canvas);
+            }
         } else {
             drawSpeed(canvas);
             boolean laneTarget = hasLanes();
@@ -177,6 +187,7 @@ public class HudView extends View {
     }
 
     private void drawTopBar(Canvas c) {
+        if (!intervalOn()) {
         // 六边形 logo
         path.reset();
         for (int i = 0; i < 6; i++) {
@@ -231,6 +242,8 @@ public class HudView extends View {
             spaced(c, "AUTO", 112f + w + 22f, 79f, pText, 3f);
         }
 
+        }
+
         // 时间居中
         setText(pMono, 66f, 0xFFE2F0FA, Paint.Align.CENTER);
         c.drawText(state.clock, 1200f, 94f, pMono);
@@ -262,8 +275,8 @@ public class HudView extends View {
         pStroke.setColor(0xAA3AE2FF);
         pStroke.setStrokeWidth(1.5f);
         c.drawRoundRect(rect, 10f, 10f, pStroke);
-        setText(pText, 21f, 0xFF3AE2FF, Paint.Align.CENTER);
-        spaced(c, "设置", settingsButton.centerX(), settingsButton.centerY() + 2f, pText, 4.5f);
+        setText(pText, 42f, 0xFF3AE2FF, Paint.Align.CENTER);
+        spaced(c, "设置", settingsButton.centerX(), settingsButton.centerY() + 4f, pText, 7f);
     }
 
     private void drawSpeedScaleFlow(Canvas c) {
@@ -271,67 +284,60 @@ public class HudView extends View {
         float x1 = 970f;
         float y0 = 750f;
         float y1 = 768f;
-
-        // 外发光，先把刻度整体提亮
-        rect.set(x0 - 3f, y0 - 4f, x1 + 3f, y1 + 4f);
-        pFill.setColor(0x333AE2FF);
-        c.drawRoundRect(rect, 12f, 12f, pFill);
+        boolean over = cameraAlert()
+                || (state.limitKnown && state.speedKmh > state.limit);
+        int trackColor = over ? 0xFF6B1214 : 0xFF0A1822;
+        int fillColor = over ? 0xFFE53935 : 0xFF1B9CD8;
+        int edgeColor = over ? 0xFFFF4A42 : 0xFF3AE2FF;
 
         rect.set(x0, y0, x1, y1);
-        pFill.setColor(0x701A3A4A);
+        pFill.setColor(trackColor);
         c.drawRoundRect(rect, 9f, 9f, pFill);
 
         float fillX = x0 + (x1 - x0) * Math.min(1f, Math.max(0f, state.speedKmh / 200f));
         if (fillX > x0 + 1f) {
-            pFill.setShader(new LinearGradient(x0, y0, fillX, y0,
-                    0xFF0FA6C8, 0xFF7AF4FF, Shader.TileMode.CLAMP));
             rect.set(x0, y0, fillX, y1);
+            pFill.setColor(fillColor);
             c.drawRoundRect(rect, 9f, 9f, pFill);
-            pFill.setShader(null);
         }
 
-        int save = c.save();
-        path.reset();
-        rect.set(x0, y0, x1, y1);
-        path.addRoundRect(rect, 9f, 9f, Path.Direction.CW);
-        c.clipPath(path);
+        if (fillX > x0 + 8f) {
+            int save = c.save();
+            path.reset();
+            rect.set(x0, y0, fillX, y1);
+            path.addRoundRect(rect, 9f, 9f, Path.Direction.CW);
+            c.clipPath(path);
 
-        long now = android.os.SystemClock.elapsedRealtime();
-        float phase = (now % 2600L) / 2600f;
-        float cx = x0 + phase * (x1 - x0);
-        float half = 150f;
+            long now = android.os.SystemClock.elapsedRealtime();
+            float phase = (now % 1800L) / 1800f;
+            float cx = x0 + phase * (fillX - x0);
+            float half = 120f;
+            int[] colors = over
+                    ? new int[]{0xFF6B1214, 0xFFE53935, 0xFFFFFFFF, 0xFFE53935, 0xFF6B1214}
+                    : new int[]{0xFF0B5A7A, 0xFF1B9CD8, 0xFFB9F6FF, 0xFF1B9CD8, 0xFF0B5A7A};
+            pFill.setShader(new LinearGradient(cx - half, y0, cx + half, y0,
+                    colors, new float[]{0f, 0.3f, 0.5f, 0.7f, 1f}, Shader.TileMode.CLAMP));
+            rect.set(x0, y0, fillX, y1);
+            c.drawRect(rect, pFill);
+            pFill.setShader(null);
+            c.restoreToCount(save);
+        }
 
-        // 宽光晕
-        pFill.setShader(new LinearGradient(cx - half, y0, cx + half, y0,
-                new int[]{0x003AE2FF, 0x663AE2FF, 0x99FFFFFF, 0x663AE2FF, 0x003AE2FF},
-                new float[]{0f, 0.3f, 0.5f, 0.7f, 1f}, Shader.TileMode.CLAMP));
-        rect.set(x0, y0, x1, y1);
-        c.drawRect(rect, pFill);
-
-        // 窄亮芯，视觉更顺滑
-        float core = 52f;
-        pFill.setShader(new LinearGradient(cx - core, y0, cx + core, y0,
-                new int[]{0x00FFFFFF, 0xAAFFFFFF, 0xFFFFFFFF, 0xAAFFFFFF, 0x00FFFFFF},
-                new float[]{0f, 0.3f, 0.5f, 0.7f, 1f}, Shader.TileMode.CLAMP));
-        c.drawRect(rect, pFill);
-        pFill.setShader(null);
-        c.restoreToCount(save);
-
-        pStroke.setColor(0xAA3AE2FF);
-        pStroke.setStrokeWidth(1.5f);
+        pStroke.setColor(edgeColor);
+        pStroke.setStrokeWidth(2f);
         rect.set(x0, y0, x1, y1);
         c.drawRoundRect(rect, 9f, 9f, pStroke);
-
-        // 让流光按屏幕刷新率走，而不是只靠 160ms 的 ticker
         postInvalidateOnAnimation();
     }
 
     private void drawSpeedCruise(Canvas c) {
-        drawSettingsButton(c);
-        setText(pReg, 40f, 0xE6FFFFFF, Paint.Align.CENTER);
-        c.drawText("车速", 1200f, 176f, pReg);
-        setText(pText, 22f, 0xB3FFFFFF, Paint.Align.CENTER);
-        spaced(c, "SPEED", 1200f, 220f, pText, 6f);
+        if (!intervalOn()) {
+            drawSettingsButton(c);
+            setText(pReg, 40f, 0xE6FFFFFF, Paint.Align.CENTER);
+            c.drawText("车速", 1200f, 176f, pReg);
+            setText(pText, 22f, 0xB3FFFFFF, Paint.Align.CENTER);
+            spaced(c, "SPEED", 1200f, 220f, pText, 6f);
+        }
 
         String value = String.valueOf(Math.round(Math.max(0f, state.speedKmh)));
         pDigit.setLetterSpacing(-0.01f);
@@ -354,7 +360,7 @@ public class HudView extends View {
             setText(pReg, 34f, 0xCCFFFFFF, Paint.Align.CENTER);
             c.drawText(ellipsize(pReg, state.cruiseRoad, 900f), 1200f, 820f, pReg);
         }
-        drawIntervalPanel(c);
+        drawIntervalBar(c);
 
         if (state.limitKnown) {
             pFill.setColor(0xFF0A0E14);
@@ -399,14 +405,15 @@ public class HudView extends View {
     }
 
     private void drawSpeed(Canvas c) {
-        drawSettingsButton(c);
-        pFill.setColor(0xE63AE2FF);
-        c.drawRect(64f, 146f, 70f, 184f, pFill);
-
-        setText(pReg, 32f, 0xE6FFFFFF, Paint.Align.LEFT);
-        c.drawText("车速", 92f, 176f, pReg);
-        setText(pText, 21f, 0xB3FFFFFF, Paint.Align.LEFT);
-        spaced(c, "SPEED", 166f, 176f, pText, 5.4f);
+        if (!intervalOn()) {
+            drawSettingsButton(c);
+            pFill.setColor(0xE63AE2FF);
+            c.drawRect(64f, 146f, 70f, 184f, pFill);
+            setText(pReg, 32f, 0xE6FFFFFF, Paint.Align.LEFT);
+            c.drawText("车速", 92f, 176f, pReg);
+            setText(pText, 21f, 0xB3FFFFFF, Paint.Align.LEFT);
+            spaced(c, "SPEED", 166f, 176f, pText, 5.4f);
+        }
 
         String value = String.valueOf(Math.round(Math.max(0f, state.speedKmh)));
         setText(pDigit, 560f, speedColor(), Paint.Align.LEFT);
@@ -433,7 +440,7 @@ public class HudView extends View {
         setText(pMono, 19f, 0xB3FFFFFF, Paint.Align.RIGHT);
         c.drawText("200", 982f, 794f, pMono);
 
-        drawIntervalPanel(c);
+        drawIntervalBar(c);
 
         // 限速牌：没有收到 LIMITED_SPEED 就整个不画，不猜数字
         if (state.limitKnown) {
@@ -479,10 +486,19 @@ public class HudView extends View {
         c.drawText(state.tripTime, timeX, 1010f, pMono);
     }
 
+    private boolean intervalOn() {
+        return state.intervalActive && state.lastIntervalMs > 0L
+                && android.os.SystemClock.elapsedRealtime() - state.lastIntervalMs < 5000L;
+    }
+
+    private boolean cameraOn() {
+        return state.cameraSpeedKmh > 0 && state.cameraDistM > 0
+                && state.lastCameraMs > 0L
+                && android.os.SystemClock.elapsedRealtime() - state.lastCameraMs < 5000L;
+    }
+
     private boolean cameraAlert() {
-        return state.cameraSpeedKmh > 0
-                && state.cameraDistM > 0
-                && state.cameraDistM <= 500
+        return cameraOn() && state.cameraDistM <= 500
                 && state.speedKmh > state.cameraSpeedKmh;
     }
 
@@ -495,7 +511,7 @@ public class HudView extends View {
     }
 
     private void drawCameraBadge(Canvas c) {
-        if (state.cameraSpeedKmh <= 0) {
+        if (!cameraOn()) {
             return;
         }
         boolean alert = cameraAlert();
@@ -527,36 +543,128 @@ public class HudView extends View {
         }
     }
 
-    private void drawIntervalPanel(Canvas c) {
-        if (!state.intervalActive || state.cruise || hasLanes()) {
+    private void drawIntervalBar(Canvas c) {
+        if (!intervalOn()) {
             return;
         }
+        float x0 = 112f;
+        float x1 = 1040f;
+        float y0 = 30f;
+        float y1 = 184f;
         boolean over = state.intervalLimit > 0 && state.intervalAvgSpeed > state.intervalLimit;
         boolean blink = over && ((android.os.SystemClock.elapsedRealtime() / 900L) & 1L) == 0L;
-        int color = over ? (blink ? 0xFFFF4A42 : WHITE) : 0xFF3AE2FF;
-        float cx = 1727f;
-        setText(pReg, 24f, 0xCC7E94A8, Paint.Align.CENTER);
-        c.drawText("区间测速", cx, 272f, pReg);
+
+        rect.set(x0, y0, x1, y1);
+        pFill.setColor(0x803AE2FF);
+        c.drawRoundRect(rect, 12f, 12f, pFill);
+        pStroke.setColor(0xCCBFEFFF);
+        pStroke.setStrokeWidth(2.5f);
+        c.drawRoundRect(rect, 12f, 12f, pStroke);
+
+        String pre;
+        String num = "";
+        String post = "";
         if (state.intervalAvgSpeed > 0) {
-            setText(pDigit, 112f, color, Paint.Align.CENTER);
-            if (over) {
-                pDigit.setShadowLayer(36f, 0f, 0f, 0xCCFF4A42);
+            pre = "区间 ";
+            num = String.valueOf(state.intervalAvgSpeed);
+            if (!state.intervalEndText.isEmpty()) {
+                post = "  剩余 " + state.intervalEndText;
             }
-            c.drawText(String.valueOf(state.intervalAvgSpeed), cx - 30f, 388f, pDigit);
-            pDigit.clearShadowLayer();
-            setText(pReg, 30f, color, Paint.Align.LEFT);
-            c.drawText("km/h", cx + 52f, 378f, pReg);
         } else if (!state.intervalStartText.isEmpty()) {
-            setText(pReg, 34f, color, Paint.Align.CENTER);
-            c.drawText("前方 " + state.intervalStartText + " 进入", cx, 370f, pReg);
+            pre = "区间 前方 " + state.intervalStartText;
+        } else {
+            pre = "区间测速";
         }
-        if (!state.intervalEndText.isEmpty()) {
-            setText(pReg, 28f, 0xCCFFFFFF, Paint.Align.CENTER);
-            c.drawText("剩余区间 " + state.intervalEndText, cx, 430f, pReg);
+
+        float maxW = (x1 - x0) - 36f;
+        float maxH = (y1 - y0) - 20f;
+        float numSize = num.isEmpty() ? 90f : 130f;
+        float labelSize = num.isEmpty() ? numSize : numSize * 0.72f;
+        while (numSize > 30f) {
+            labelSize = num.isEmpty() ? numSize : numSize * 0.72f;
+            setText(pReg, labelSize, WHITE, Paint.Align.LEFT);
+            float preW = pReg.measureText(pre);
+            float postW = pReg.measureText(post);
+            setText(pReg, numSize, WHITE, Paint.Align.LEFT);
+            float numW = num.isEmpty() ? 0f : pReg.measureText(num);
+            if (preW + numW + postW <= maxW && numSize <= maxH) {
+                break;
+            }
+            numSize -= 2f;
+        }
+
+        setText(pReg, labelSize, WHITE, Paint.Align.LEFT);
+        float preW = pReg.measureText(pre);
+        float postW = pReg.measureText(post);
+        setText(pReg, numSize, WHITE, Paint.Align.LEFT);
+        float numW = num.isEmpty() ? 0f : pReg.measureText(num);
+        float totalW = preW + numW + postW;
+        float tx = x0 + (x1 - x0 - totalW) / 2f;
+        setText(pReg, numSize, WHITE, Paint.Align.LEFT);
+        android.graphics.Paint.FontMetrics fm = pReg.getFontMetrics();
+        float ty = (y0 + y1) / 2f - (fm.ascent + fm.descent) / 2f;
+
+        setText(pReg, labelSize, WHITE, Paint.Align.LEFT);
+        c.drawText(pre, tx, ty, pReg);
+        if (!num.isEmpty()) {
+            int numColor = over ? (blink ? 0xFFFF4A42 : 0x22FF4A42) : WHITE;
+            setText(pReg, numSize, numColor, Paint.Align.LEFT);
+            if (over && blink) {
+                pReg.setShadowLayer(30f, 0f, 0f, 0xCCFF4A42);
+            }
+            c.drawText(num, tx + preW, ty, pReg);
+            pReg.clearShadowLayer();
+        }
+        if (!post.isEmpty()) {
+            setText(pReg, labelSize, WHITE, Paint.Align.LEFT);
+            c.drawText(post, tx + preW + numW, ty, pReg);
         }
         if (over) {
             postInvalidateOnAnimation();
         }
+    }
+
+    private void drawCruiseLanes(Canvas c) {
+        int n = state.lanes.size();
+        if (n == 0) {
+            return;
+        }
+        float x0 = 1102f;
+        float x1 = 2352f;
+        float spacing = (x1 - x0) / n;
+        float arrowLength = n <= 3 ? 560f : (n <= 5 ? 540f : (n == 6 ? 480f : 420f));
+        float center = (x0 + x1) / 2f;
+        boolean anyAdvised = false;
+        for (HudState.Lane lane : state.lanes) {
+            if (lane.advised) {
+                anyAdvised = true;
+                break;
+            }
+        }
+        for (int i = 0; i < n; i++) {
+            HudState.Lane lane = state.lanes.get(i);
+            float cx = center + (i - (n - 1) / 2f) * spacing;
+            int color;
+            if (!lane.enabled) {
+                color = 0x803AE2FF;
+            } else if (anyAdvised && !lane.advised) {
+                color = 0xCC3AE2FF;
+            } else {
+                color = 0xFF3AE2FF;
+            }
+            android.graphics.Bitmap bmp = laneBitmap(lane.icon);
+            if (bmp != null) {
+                drawLaneBitmap(c, bmp, cx, 452f, spacing, arrowLength, color);
+            }
+        }
+    }
+
+    private void drawCruiseRoad(Canvas c) {
+        if (state.cruiseRoad == null || state.cruiseRoad.isEmpty()) {
+            return;
+        }
+        setText(pReg, 34f, 0xCCFFFFFF, Paint.Align.CENTER);
+        c.drawText(ellipsize(pReg, state.cruiseRoad, 900f), 1727f, 760f, pReg);
     }
 
     private void drawNavigation(Canvas c) {
@@ -930,6 +1038,19 @@ public class HudView extends View {
         for (int i = 0; i < n; i++) {
             HudState.Lane lane = lanes.get(i);
             float cx = center + (i - (n - 1) / 2f) * spacing;
+            int laneColor;
+            if (!lane.enabled) {
+                laneColor = 0x803AE2FF;
+            } else if (anyAdvised && !lane.advised) {
+                laneColor = 0xCC3AE2FF;
+            } else {
+                laneColor = 0xFF3AE2FF;
+            }
+            android.graphics.Bitmap amapIcon = laneBitmap(lane.icon);
+            if (amapIcon != null) {
+                drawLaneBitmap(c, amapIcon, cx, 452f, spacing, arrowLength, laneColor);
+                continue;
+            }
             if (isSpecialLane(lane.icon)) {
                 drawSpecialLane(c, cx, 452f, arrowLength, arrowWidth, lane.icon);
                 continue;
@@ -981,7 +1102,8 @@ public class HudView extends View {
         pStroke.clearShadowLayer();
         pFill.clearShadowLayer();
         drawCompactInstruction(c);
-        drawTrafficBarAt(c, 1100f, 2352f, 900f, 940f, 884f);
+        drawTrafficBarAt(c, 1650f, 2352f, 900f, 940f, 884f);
+        drawLights(c);
     }
 
     private int maneuverLaneKind() {
@@ -1150,6 +1272,48 @@ public class HudView extends View {
         }
     }
 
+    private android.graphics.Bitmap laneBitmap(int icon) {
+        android.graphics.Bitmap cached = laneBitmaps.get(icon);
+        if (cached != null) {
+            return cached;
+        }
+        try {
+            int id = getResources().getIdentifier("lane_vec_" + icon,
+                    "drawable", getContext().getPackageName());
+            if (id == 0) {
+                laneBitmaps.put(icon, null);
+                return null;
+            }
+            android.graphics.Bitmap bmp =
+                    android.graphics.BitmapFactory.decodeResource(getResources(), id);
+            laneBitmaps.put(icon, bmp);
+            return bmp;
+        } catch (Throwable t) {
+            laneBitmaps.put(icon, null);
+            return null;
+        }
+    }
+
+    private void drawLaneBitmap(Canvas c, android.graphics.Bitmap bmp, float cx, float cy,
+                                float spacing, float maxHeight, int color) {
+        if (bmp == null || bmp.getWidth() <= 0 || bmp.getHeight() <= 0) {
+            return;
+        }
+        float maxWidth = spacing * 0.92f;
+        float scale = Math.min(maxWidth / bmp.getWidth(), maxHeight / bmp.getHeight());
+        float w = bmp.getWidth() * scale;
+        float h = bmp.getHeight() * scale;
+        rect.set(cx - w / 2f, cy - h / 2f, cx + w / 2f, cy + h / 2f);
+        int alpha = (color >>> 24) & 0xFF;
+        int rgb = color | 0xFF000000;
+        lanePaint.setColorFilter(new android.graphics.PorterDuffColorFilter(
+                rgb, android.graphics.PorterDuff.Mode.SRC_IN));
+        lanePaint.setAlpha(alpha);
+        c.drawBitmap(bmp, null, rect, lanePaint);
+        lanePaint.setColorFilter(null);
+        lanePaint.setAlpha(255);
+    }
+
     private boolean isSpecialLane(int icon) {
         return icon == 62 || icon == 71 || icon == 85 || icon == 88 || icon == 89;
     }
@@ -1300,13 +1464,13 @@ public class HudView extends View {
         String road = state.road == null ? "" : state.road;
         String next = state.next == null ? "" : state.next;
 
-        float x = 1110f;
+        float x = 1650f;
         float y = 786f;
         float size = 48f;
         setText(pDigit, size, WHITE, Paint.Align.LEFT);
         float total = pDigit.measureText("前方 " + dist + " " + unit + "  "
                 + label + " " + road + "  " + next);
-        while (total > 1230f && size > 34f) {
+        while (total > 680f && size > 30f) {
             size -= 2f;
             setText(pDigit, size, WHITE, Paint.Align.LEFT);
             total = pDigit.measureText("前方 " + dist + " " + unit + "  "
@@ -1357,7 +1521,7 @@ public class HudView extends View {
                 return;
             }
         }
-        setText(pReg, 20f, (255 << 24) | 0xFFFFFF, Paint.Align.LEFT);
+        setText(pReg, 40f, (255 << 24) | 0xFFFFFF, Paint.Align.LEFT);
         c.drawText("前方路况", x0, labelY, pReg);
         rect.set(x0, y0, x1, y1);
         pFill.setColor(0xFF0F151D);
@@ -1474,7 +1638,7 @@ public class HudView extends View {
 
     private void drawLights(Canvas c) {
         if (state.lights.isEmpty()
-                || android.os.SystemClock.elapsedRealtime() - state.lastLightMs > 15000L) {
+                || android.os.SystemClock.elapsedRealtime() - state.lastLightMs > 30000L) {
             return;
         }
         int n = Math.min(3, state.lights.size());
@@ -1487,6 +1651,11 @@ public class HudView extends View {
 
         for (int i = 0; i < n; i++) {
             HudState.LightPhase light = state.lights.get(i);
+            long lightAge = android.os.SystemClock.elapsedRealtime() - state.lastLightMs;
+            int shownSeconds = light.seconds;
+            if (shownSeconds > 0) {
+                shownSeconds = Math.max(0, shownSeconds - (int) (lightAge / 1000L));
+            }
             float x = x0 + i * (w + gap);
             int left;
             int right;
@@ -1510,7 +1679,7 @@ public class HudView extends View {
             }
             // 绿灯最后 5 秒闪、黄灯一直闪、红灯最后 5 秒闪
             boolean shouldBlink = light.state == 4
-                    || (light.seconds > 0 && light.seconds <= 5);
+                    || (shownSeconds > 0 && shownSeconds <= 5);
             long period = 300L;
             boolean dim = shouldBlink
                     && ((android.os.SystemClock.elapsedRealtime() / period) & 1L) == 1L;
@@ -1529,7 +1698,7 @@ public class HudView extends View {
 
             float cx = x + w / 2f;
             drawCardArrow(c, cx, y + 56f, light.kind);
-            String text = String.valueOf(light.seconds);
+            String text = String.valueOf(shownSeconds);
             setText(pDigit, text.length() > 2 ? 62f : 76f, WHITE, Paint.Align.CENTER);
             c.drawText(text, cx, y + 150f, pDigit);
         }

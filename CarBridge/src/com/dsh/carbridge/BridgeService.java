@@ -12,6 +12,7 @@ import android.content.IntentFilter;
 import android.os.Build;
 import android.os.IBinder;
 import android.os.PowerManager;
+import android.net.wifi.WifiManager;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
@@ -38,6 +39,7 @@ public class BridgeService extends Service {
     private DiscoveryResponder discovery;
     private BroadcastReceiver receiver;
     private PowerManager.WakeLock wakeLock;
+    private WifiManager.WifiLock wifiLock;
     private Handler requestHandler;
     private Runnable requestTask;
 
@@ -49,6 +51,14 @@ public class BridgeService extends Service {
         startForegroundNotification();
         KeepAlive.schedule(this);
         try {
+            WifiManager wifiManager = (WifiManager) getApplicationContext()
+                    .getSystemService(Context.WIFI_SERVICE);
+            if (wifiManager != null) {
+                wifiLock = wifiManager.createWifiLock(
+                        WifiManager.WIFI_MODE_FULL_HIGH_PERF, "CarBridge::wifi");
+                wifiLock.setReferenceCounted(false);
+                wifiLock.acquire();
+            }
             PowerManager power = (PowerManager) getSystemService(Context.POWER_SERVICE);
             if (power != null) {
                 wakeLock = power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK,
@@ -153,6 +163,15 @@ public class BridgeService extends Service {
         running = false;
         status = "已停止";
         KeepAlive.cancel(this);
+        if (wifiLock != null) {
+            try {
+                if (wifiLock.isHeld()) {
+                    wifiLock.release();
+                }
+            } catch (Throwable ignored) {
+            }
+            wifiLock = null;
+        }
         if (wakeLock != null) {
             try {
                 if (wakeLock.isHeld()) {
@@ -207,6 +226,7 @@ public class BridgeService extends Service {
             @Override
             public void run() {
                 requestAmap(10062, null, 0);
+                requestAmap(60073, null, 0);
                 requestAmap(12011, "EXIT_INFO_TYPE", 1);
                 if (requestHandler != null) {
                     requestHandler.postDelayed(this, 1500L);

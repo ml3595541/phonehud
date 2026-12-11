@@ -12,8 +12,10 @@ public class HudState {
     public long lastLinkSpeedMs = 0L;
     public boolean linkSpeedValid = false;
     public long lastCarSpeedMs = 0L;
+    public long lastNonZeroCarSpeedMs = 0L;
     public boolean carSpeedValid = false;
     public int cameraDistM = 0;
+    public long lastCameraMs = 0L;
     public int cameraSpeedKmh = 0;
     public int cameraType = 0;
     public int nextSegRemainM = 0;
@@ -76,6 +78,7 @@ public class HudState {
     public String exit12011Label = "";
     public int exit12011Distance = 0;
     public boolean intervalActive = false;
+    public long lastIntervalMs = 0L;
     public int intervalAvgSpeed = 0;
     public int intervalLimit = 0;
     public String intervalStartText = "";
