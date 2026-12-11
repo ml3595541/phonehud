@@ -14,6 +14,7 @@ import android.view.GestureDetector;
 import android.view.MotionEvent;
 import android.view.View;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
@@ -58,6 +59,10 @@ public class HudView extends View {
     private final RectF rect = new RectF();
     private final GestureDetector gestures;
     private final RectF settingsButton = new RectF(270f, 146f, 402f, 184f);
+    private float laneMix = 0f;
+    private long laneMixMs = 0L;
+    private List<HudState.Lane> laneSnapshot = new ArrayList<>();
+    private long laneSnapshotMs = 0L;
 
     public HudView(Context context, HudState state, Listener listener) {
         super(context);
@@ -107,11 +112,21 @@ public class HudView extends View {
             drawLights(canvas);
         } else {
             drawSpeed(canvas);
-            if (hasLanes()) {
-                drawLaneGuidance(canvas);
-            } else {
+            boolean laneTarget = hasLanes();
+            updateLaneSnapshot(laneTarget);
+            updateLaneMix(laneTarget);
+            if (laneMix > 0.001f) {
+                int layer = canvas.saveLayerAlpha(0f, 0f, 2400f, 1080f,
+                        Math.round(laneMix * 255f));
+                drawLaneGuidance(canvas, laneSnapshot);
+                canvas.restoreToCount(layer);
+            }
+            if (laneMix < 0.999f) {
+                int layer = canvas.saveLayerAlpha(0f, 0f, 2400f, 1080f,
+                        Math.round((1f - laneMix) * 255f));
                 drawNavigation(canvas);
                 drawTraffic(canvas);
+                canvas.restoreToCount(layer);
             }
         }
         drawBrackets(canvas);
@@ -771,38 +786,78 @@ public class HudView extends View {
                 && android.os.SystemClock.elapsedRealtime() - state.lastLaneMs < 8000L;
     }
 
-    private void drawLaneGuidance(Canvas c) {
-        float x0 = 1500f;
-        float x1 = 2352f;
-        float y0 = 250f;
-        float y1 = 680f;
-        rect.set(x0, y0, x1, y1);
-        pFill.setColor(0xE60A1A2A);
-        c.drawRoundRect(rect, 18f, 18f, pFill);
-        pStroke.setColor(0x663AE2FF);
-        pStroke.setStrokeWidth(2f);
-        c.drawRoundRect(rect, 18f, 18f, pStroke);
-
-        setText(pText, 18f, 0xFF3AE2FF, Paint.Align.LEFT);
-        spaced(c, "车道引导", x0 + 16f, y0 + 18f, pText, 2.5f);
-
-        int n = state.lanes.size();
-        float slot = (x1 - x0) / n;
-        long now = android.os.SystemClock.elapsedRealtime();
-        for (int i = 0; i < n; i++) {
-            HudState.Lane lane = state.lanes.get(i);
-            float cx = x0 + slot * (i + 0.5f);
-            if (i > 0) {
-                pStroke.setColor(0x333AE2FF);
-                pStroke.setStrokeWidth(1.5f);
-                c.drawLine(x0 + slot * i, y0 + 60f, x0 + slot * i, y1 - 24f, pStroke);
-            }
-            boolean blink = lane.advised && ((now / 450L) & 1L) == 0L;
-            int color = lane.advised ? (blink ? 0xFFFFFFFF : 0xFF3AE2FF) : 0xFFD8EEF8;
-            float scale = Math.min(1.45f, slot / 140f);
-            drawLaneArrow(c, cx, y0 + 250f, laneKind(lane.icon), color, scale);
+    private void updateLaneSnapshot(boolean target) {
+        if (!target) {
+            return;
         }
+        if (laneSnapshot.isEmpty() || laneSnapshot.size() != state.lanes.size()
+                || laneSnapshotMs != state.lastLaneMs) {
+            laneSnapshot = new ArrayList<>(state.lanes);
+            laneSnapshotMs = state.lastLaneMs;
+        }
+    }
 
+    private void updateLaneMix(boolean target) {
+        long now = android.os.SystemClock.elapsedRealtime();
+        if (laneMixMs == 0L) {
+            laneMixMs = now;
+        }
+        float dt = Math.min(50L, now - laneMixMs) / 260f;
+        laneMixMs = now;
+        float wanted = target ? 1f : 0f;
+        if (laneMix < wanted) {
+            laneMix = Math.min(wanted, laneMix + dt);
+        } else if (laneMix > wanted) {
+            laneMix = Math.max(wanted, laneMix - dt);
+        }
+        if (laneMix != wanted) {
+            postInvalidateOnAnimation();
+        } else if (!target && laneMix <= 0.001f) {
+            laneSnapshot.clear();
+        }
+    }
+
+    private void drawLaneGuidance(Canvas c, List<HudState.Lane> lanes) {
+        if (lanes == null || lanes.isEmpty()) {
+            return;
+        }
+        int n = lanes.size();
+        float center = 1727f;
+        float scale;
+        if (n <= 4) {
+            scale = 1.8f;
+        } else {
+            scale = Math.min(1.45f, (2352f - 1102f) / (n * 150f));
+        }
+        float spacing;
+        if (n <= 4) {
+            spacing = 290f;
+        } else {
+            spacing = Math.min(250f, (2352f - 1102f - 160f) / Math.max(1, n - 1));
+        }
+        boolean anyAdvised = false;
+        for (HudState.Lane lane : lanes) {
+            if (lane.advised) {
+                anyAdvised = true;
+                break;
+            }
+        }
+        for (int i = 0; i < n; i++) {
+            HudState.Lane lane = lanes.get(i);
+            float cx = center + (i - (n - 1) / 2f) * spacing;
+            boolean bright = !anyAdvised || lane.advised;
+            int color = bright ? 0xFF3AE2FF : 0x553AE2FF;
+            if (bright) {
+                pStroke.setShadowLayer(24f, 0f, 0f, 0xAA3AE2FF);
+                pFill.setShadowLayer(24f, 0f, 0f, 0xAA3AE2FF);
+            } else {
+                pStroke.clearShadowLayer();
+                pFill.clearShadowLayer();
+            }
+            drawLaneArrow(c, cx, 470f, laneKind(lane.icon), color, scale);
+        }
+        pStroke.clearShadowLayer();
+        pFill.clearShadowLayer();
         drawCompactInstruction(c);
         drawTrafficBarAt(c, 1100f, 2352f, 900f, 940f, 884f);
     }
@@ -921,24 +976,29 @@ public class HudView extends View {
 
         float x = 1110f;
         float y = 786f;
-        setText(pReg, 32f, 0xE6FFFFFF, Paint.Align.LEFT);
-        c.drawText("前方", x, y, pReg);
-        x += pReg.measureText("前方") + 10f;
-        setText(pDigit, 56f, WHITE, Paint.Align.LEFT);
-        c.drawText(dist, x, y, pDigit);
-        x += pDigit.measureText(dist) + 8f;
-        setText(pReg, 30f, 0xE6FFFFFF, Paint.Align.LEFT);
-        c.drawText(unit, x, y, pReg);
-        x += pReg.measureText(unit) + 24f;
-        setText(pDigit, 46f, WHITE, Paint.Align.LEFT);
-        c.drawText(label, x, y, pDigit);
-        x += pDigit.measureText(label) + 18f;
-        setText(pDigit, 46f, CYAN, Paint.Align.LEFT);
+        float size = 48f;
+        setText(pDigit, size, WHITE, Paint.Align.LEFT);
+        float total = pDigit.measureText("前方 " + dist + " " + unit + "  "
+                + label + " " + road + "  " + next);
+        while (total > 1230f && size > 34f) {
+            size -= 2f;
+            setText(pDigit, size, WHITE, Paint.Align.LEFT);
+            total = pDigit.measureText("前方 " + dist + " " + unit + "  "
+                    + label + " " + road + "  " + next);
+        }
+
+        c.drawText("前方 ", x, y, pDigit);
+        x += pDigit.measureText("前方 ");
+        c.drawText(dist + " " + unit + "  ", x, y, pDigit);
+        x += pDigit.measureText(dist + " " + unit + "  ");
+        c.drawText(label + " ", x, y, pDigit);
+        x += pDigit.measureText(label + " ");
+        setText(pDigit, size, CYAN, Paint.Align.LEFT);
         c.drawText(road, x, y, pDigit);
-        x += pDigit.measureText(road) + 24f;
+        x += pDigit.measureText(road);
         if (!next.isEmpty()) {
-            setText(pReg, 28f, 0xC8FFFFFF, Paint.Align.LEFT);
-            c.drawText(next, x, y, pReg);
+            setText(pDigit, size, 0xD8FFFFFF, Paint.Align.LEFT);
+            c.drawText("  " + next, x, y, pDigit);
         }
     }
 

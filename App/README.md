@@ -1,4 +1,4 @@
-# 手机端HUD · Android App 2.1.5
+# 手机端HUD · Android App 2.1.6
 
 按 `../UI设计/` 的 2400×1080 设计稿实现的横屏手机抬头显示 App。
 
@@ -54,8 +54,8 @@
 
 ```sh
 ./build.sh
-# 输出：out/PhoneHUD-2.1.5.apk
-# 自动归档：../versions/PhoneHUD-2.1.5-<时间>.apk
+# 输出：out/PhoneHUD-2.1.6.apk
+# 自动归档：../versions/PhoneHUD-2.1.6-<时间>.apk
 ```
 
 `out/` 旧版本保留，只增不删。SDK 通过 `ANDROID_SDK` 指定。
@@ -64,7 +64,7 @@
 ## 安装
 
 ```sh
-adb install -r out/PhoneHUD-2.1.5.apk
+adb install -r out/PhoneHUD-2.1.6.apk
 ```
 
 或拷贝到手机点击安装，首次允许精确位置。

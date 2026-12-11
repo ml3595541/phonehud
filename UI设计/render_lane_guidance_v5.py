@@ -1,0 +1,122 @@
+#!/usr/bin/env python3
+"""Lane-guidance HUD concept."""
+import os, sys
+for _cand in ("../pyenv", "/vol1/@appshare/fn-deepseek-harness/okcar编译/pyenv"):
+    if os.path.isdir(_cand):
+        sys.path.insert(0, _cand)
+        break
+from PIL import Image, ImageDraw, ImageFilter
+import render as R
+
+
+def lane_arrow(d, cx, cy, kind, color=(236,246,255,255), scale=1.0):
+    w = max(8, int(26 * scale))
+    if kind == "left":
+        d.line([(cx + 34*scale, cy + 100*scale), (cx + 34*scale, cy - 18*scale),
+                (cx - 58*scale, cy - 18*scale)], fill=color, width=w, joint="curve")
+        d.polygon([(cx - 108*scale, cy - 18*scale), (cx - 58*scale, cy - 58*scale),
+                   (cx - 58*scale, cy + 22*scale)], fill=color)
+    elif kind == "right":
+        d.line([(cx - 34*scale, cy + 100*scale), (cx - 34*scale, cy - 18*scale),
+                (cx + 58*scale, cy - 18*scale)], fill=color, width=w, joint="curve")
+        d.polygon([(cx + 108*scale, cy - 18*scale), (cx + 58*scale, cy - 58*scale),
+                   (cx + 58*scale, cy + 22*scale)], fill=color)
+    else:
+        d.line([(cx, cy + 100*scale), (cx, cy - 38*scale)], fill=color, width=w)
+        d.polygon([(cx, cy - 112*scale), (cx - 50*scale, cy - 38*scale),
+                   (cx + 50*scale, cy - 38*scale)], fill=color)
+
+
+def build():
+    img = Image.new("RGBA", (R.W, R.H), R.BG + (255,))
+    R.radial(img, (620, 540), 820, (26, 84, 110), 46)
+    R.radial(img, (1700, 300), 720, (18, 96, 130), 40)
+    grid = Image.new("RGBA", (R.W, R.H), (0, 0, 0, 0))
+    gd = ImageDraw.Draw(grid)
+    for x in range(0, R.W, 120): gd.line([(x,0),(x,R.H)], fill=(90,160,190,6))
+    for y in range(0, R.H, 120): gd.line([(0,y),(R.W,y)], fill=(90,160,190,6))
+    img.alpha_composite(grid)
+    d = ImageDraw.Draw(img)
+
+    # top
+    d.regular_polygon((82,72,14), 6, rotation=30, outline=R.CYAN+(190,), width=2)
+    d.regular_polygon((82,72,4), 6, rotation=30, fill=R.CYAN+(230,))
+    R.spaced(d,"NIGHT HUD",112,72,23,(255,255,255,220),tracking=0.24)
+    R.spaced(d,"BT",292,72,18,(255,255,255,220),tracking=0.22)
+    d.text((1200,94),"11:35",font=R.fnt(R.F_MONO,66),fill=(226,240,250),anchor="ms")
+    R.spaced(d,"GPS",2038,72,21,(255,255,255,210),tracking=0.2)
+    d.text((2106,72),"12/9",font=R.fnt(R.F_MONO,25),fill=(255,255,255,225),anchor="lm")
+    d.rounded_rectangle([2274,58,2330,86],radius=6,outline=(104,124,142,190),width=2)
+    d.rounded_rectangle([2277,61,2317,83],radius=3,fill=(110,214,186,200))
+    d.rectangle([2332,67,2337,77],fill=(104,124,142,190))
+
+    # speed
+    d.rectangle([64,146,70,184],fill=R.CYAN+(230,))
+    R.mixed(d,"车速",92,164,32,32,(255,255,255,235))
+    R.spaced(d,"SPEED",166,164,21,(255,255,255,210),tracking=0.26)
+    # settings chip
+    d.rounded_rectangle([270,146,402,184],radius=10,fill=(11,22,32,220),outline=R.CYAN+(170,),width=2)
+    R.mixed(d,"设置",336,165,21,21,R.CYAN,anchor="mm")
+    f=R.fnt(R.F_BOLD,560)
+    R.soft_text(img,(64,690),"72",f,R.WHITE,glow_color=R.CYAN,radius=34,glow_alpha=55)
+    d.text((64+d.textlength("72",font=f)+22,688),"km/h",font=R.fnt(R.F_REG,46),fill=(255,255,255,225),anchor="ls")
+    # flow scale
+    d.rounded_rectangle([67,746,973,772],radius=11,fill=(26,58,74,120))
+    d.rounded_rectangle([70,750,970,768],radius=9,fill=(15,166,200,255))
+    d.rounded_rectangle([70,750,720,768],radius=9,fill=(26,196,224,255))
+    # limit
+    d.ellipse([86,848,250,1012],fill=(10,14,20,255),outline=R.RED+(230,),width=12)
+    d.text((168,932),"80",font=R.fnt(R.F_BOLD,62),fill=R.WHITE,anchor="mm")
+    R.mixed(d,"限速",168,1048,22,22,(255,255,255,215),anchor="mm")
+    R.spaced(d,"里程",320,860,38,(255,255,255,225),tracking=0.22)
+    d.text((320,1010),"5.2",font=R.fnt(R.F_MONO,100),fill=R.WHITE,anchor="ls")
+    d.text((320+d.textlength("5.2",font=R.fnt(R.F_MONO,100))+14,1008),"km",font=R.fnt(R.F_REG,46),fill=(255,255,255,225),anchor="ls")
+    R.spaced(d,"用时",660,860,38,(255,255,255,225),tracking=0.22)
+    d.text((660,1010),"02:21",font=R.fnt(R.F_MONO,100),fill=R.WHITE,anchor="ls")
+
+    # lane arrows: no panel, larger, tighter spacing
+    lanes=[("left",False),("straight",False),("straight",True),("right",False)]
+    centers=[1250,1550,1850,2150]
+    y=470
+    glow=Image.new("RGBA",(R.W,R.H),(0,0,0,0))
+    gd=ImageDraw.Draw(glow)
+    for (kind,adv),cx in zip(lanes,centers):
+        if adv:
+            lane_arrow(gd,cx,y,kind,(58,226,255,230),1.8)
+    glow=glow.filter(ImageFilter.GaussianBlur(24))
+    img.alpha_composite(glow)
+    img.alpha_composite(glow)
+    for (kind,adv),cx in zip(lanes,centers):
+        if adv:
+            lane_arrow(d,cx,y,kind,(58,226,255,255),1.8)
+        else:
+            lane_arrow(d,cx,y,kind,(24,82,98),1.8)
+
+    # compact instruction row: same font size, same baseline
+    y = 786
+    x = 1110
+    f = 48
+    R.mixed(d, "前方", x, y, f, f, (255,255,255,235)); x += R.mixed_width(d, "前方", f, f) + 10
+    R.mixed(d, "300", x, y, f, f, R.WHITE); x += R.mixed_width(d, "300", f, f) + 8
+    R.mixed(d, "m", x, y, f, f, (255,255,255,235)); x += R.mixed_width(d, "m", f, f) + 24
+    R.mixed(d, "右转", x, y, f, f, R.WHITE); x += R.mixed_width(d, "右转", f, f) + 18
+    R.mixed(d, "中关村大街", x, y, f, f, R.CYAN); x += R.mixed_width(d, "中关村大街", f, f) + 24
+    R.mixed(d, "然后 直行 2.1 km", x, y, f, f, (255,255,255,235))
+
+    # traffic bar
+    R.mixed(d,"前方路况",1100,884,20,20,(255,255,255,235))
+    d.rounded_rectangle([1100,900,2352,940],radius=8,fill=(15,21,29,255))
+    vals=[3.1,1.4,0.7]; cols=[R.GREEN,R.AMBER,R.RED]; total=sum(vals); xx=1100
+    for v,c in zip(vals,cols):
+        w=(1252)*v/total
+        d.rounded_rectangle([xx,900,xx+w,940],radius=5,fill=c+(235,))
+        xx+=w
+
+    R.corner_brackets(img)
+    R.vignette(img)
+    return img.convert("RGB")
+
+
+if __name__ == "__main__":
+    build().save("preview-lane-guidance-v5.png")
+    print("ok")
