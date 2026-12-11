@@ -62,7 +62,7 @@ def draw_icon(d, kind, cx, cy, width=78, length=300, color=CYAN):
     elif kind=='unlined':
         d.line([(cx-width*.75,cy-half),(cx-width*.75,cy+half)],fill=(58,226,255,110),width=2)
         d.line([(cx+width*.75,cy-half),(cx+width*.75,cy+half)],fill=(58,226,255,110),width=2)
-        # dashes
+        d.text((cx-29,cy-11),'未划线',font=font(19),fill=(160,210,225))
     else:
         # combined: straight plus branches
         has_straight='straight' in kind

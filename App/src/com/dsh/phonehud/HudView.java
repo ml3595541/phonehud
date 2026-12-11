@@ -1070,6 +1070,8 @@ public class HudView extends View {
         c.drawLine(cx - side, cy - half, cx - side, cy + half, pStroke);
         c.drawLine(cx + side, cy - half, cx + side, cy + half, pStroke);
         pStroke.setPathEffect(null);
+        setText(pReg, Math.min(26f, width * 0.50f), 0xCC3AE2FF, Paint.Align.CENTER);
+        c.drawText("未划线", cx, cy + 8f, pReg);
     }
 
     private void drawCombinedLaneArrow(Canvas c, float cx, float cy, int[] dirs,
