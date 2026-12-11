@@ -14,6 +14,9 @@ public class HudState {
     public long lastCarSpeedMs = 0L;
     public boolean carSpeedValid = false;
     public int cameraDistM = 0;
+    public int cameraSpeedKmh = 0;
+    public int cameraType = 0;
+    public int nextSegRemainM = 0;
     public int limit = 80;
     public boolean limitKnown = true;
 
@@ -69,6 +72,14 @@ public class HudState {
     public String source = "demo";
     public boolean autoMode = false;
     public boolean cruise = false;
+    public String cruiseRoad = "";
+    public String exit12011Label = "";
+    public int exit12011Distance = 0;
+    public boolean intervalActive = false;
+    public int intervalAvgSpeed = 0;
+    public int intervalLimit = 0;
+    public String intervalStartText = "";
+    public String intervalEndText = "";
     public long lastCarFrameMs = 0L;
     public long lastBtFrameMs = 0L;
     public long lastWifiFrameMs = 0L;

@@ -12,6 +12,8 @@ import android.content.IntentFilter;
 import android.os.Build;
 import android.os.IBinder;
 import android.os.PowerManager;
+import android.os.Handler;
+import android.os.Looper;
 import android.util.Log;
 
 /**
@@ -36,6 +38,8 @@ public class BridgeService extends Service {
     private DiscoveryResponder discovery;
     private BroadcastReceiver receiver;
     private PowerManager.WakeLock wakeLock;
+    private Handler requestHandler;
+    private Runnable requestTask;
 
     @Override
     public void onCreate() {
@@ -125,6 +129,7 @@ public class BridgeService extends Service {
                 registerReceiver(receiver, filter);
             }
             Log.d(TAG, "receiver registered");
+            startAmapRequests();
         } catch (Throwable t) {
             status = "注册广播失败: " + t.getClass().getSimpleName();
             Log.w(TAG, "register receiver failed", t);
@@ -157,6 +162,11 @@ public class BridgeService extends Service {
             }
             wakeLock = null;
         }
+        if (requestHandler != null && requestTask != null) {
+            requestHandler.removeCallbacks(requestTask);
+            requestHandler = null;
+            requestTask = null;
+        }
         if (receiver != null) {
             try {
                 unregisterReceiver(receiver);
@@ -186,6 +196,37 @@ public class BridgeService extends Service {
     @Override
     public IBinder onBind(Intent intent) {
         return null;
+    }
+
+    private void startAmapRequests() {
+        if (requestHandler != null) {
+            return;
+        }
+        requestHandler = new Handler(Looper.getMainLooper());
+        requestTask = new Runnable() {
+            @Override
+            public void run() {
+                requestAmap(10062, null, 0);
+                requestAmap(12011, "EXIT_INFO_TYPE", 1);
+                if (requestHandler != null) {
+                    requestHandler.postDelayed(this, 1500L);
+                }
+            }
+        };
+        requestHandler.post(requestTask);
+    }
+
+    private void requestAmap(int keyType, String extraKey, int extraValue) {
+        try {
+            Intent intent = new Intent("AUTONAVI_STANDARD_BROADCAST_RECV");
+            intent.setPackage("com.autonavi.amapauto");
+            intent.putExtra("KEY_TYPE", keyType);
+            if (extraKey != null) {
+                intent.putExtra(extraKey, extraValue);
+            }
+            sendBroadcast(intent);
+        } catch (Throwable ignored) {
+        }
     }
 
     private void publishStatus() {

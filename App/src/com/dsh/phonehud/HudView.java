@@ -336,20 +336,25 @@ public class HudView extends View {
         String value = String.valueOf(Math.round(Math.max(0f, state.speedKmh)));
         pDigit.setLetterSpacing(-0.01f);
         float size = 560f;
-        setText(pDigit, size,
-                state.limitKnown && state.speedKmh > state.limit ? 0xFFFF4A42 : WHITE,
-                Paint.Align.LEFT);
+        setText(pDigit, size, speedColor(), Paint.Align.LEFT);
         while (pDigit.measureText(value) > 900f && size > 320f) {
             size -= 10f;
             pDigit.setTextSize(size);
         }
         float w = pDigit.measureText(value);
-        pDigit.setShadowLayer(34f, 0f, 0f, 0x553AE2FF);
+        pDigit.setShadowLayer(cameraAlert() ? 56f : 34f, 0f, 0f,
+                cameraAlert() ? 0xCCFF4A42 : 0x553AE2FF);
         c.drawText(value, 1200f - w / 2f, 690f, pDigit);
         pDigit.clearShadowLayer();
+        drawCameraBadge(c);
 
         setText(pReg, 48f, 0xE6FFFFFF, Paint.Align.CENTER);
         c.drawText("km/h", 1200f, 760f, pReg);
+        if (state.cruiseRoad != null && !state.cruiseRoad.isEmpty()) {
+            setText(pReg, 34f, 0xCCFFFFFF, Paint.Align.CENTER);
+            c.drawText(ellipsize(pReg, state.cruiseRoad, 900f), 1200f, 820f, pReg);
+        }
+        drawIntervalBadge(c);
 
         if (state.limitKnown) {
             pFill.setColor(0xFF0A0E14);
@@ -404,16 +409,18 @@ public class HudView extends View {
         spaced(c, "SPEED", 166f, 176f, pText, 5.4f);
 
         String value = String.valueOf(Math.round(Math.max(0f, state.speedKmh)));
-        setText(pDigit, 560f, state.limitKnown && state.speedKmh > state.limit ? 0xFFFF4A42 : WHITE, Paint.Align.LEFT);
+        setText(pDigit, 560f, speedColor(), Paint.Align.LEFT);
         pDigit.setLetterSpacing(-0.01f);
         float size = 560f;
         while (pDigit.measureText(value) > 820f && size > 320f) {
             size -= 10f;
             pDigit.setTextSize(size);
         }
-        pDigit.setShadowLayer(34f, 0f, 0f, 0x553AE2FF);
+        pDigit.setShadowLayer(cameraAlert() ? 56f : 34f, 0f, 0f,
+                cameraAlert() ? 0xCCFF4A42 : 0x553AE2FF);
         c.drawText(value, 64f, 690f, pDigit);
         pDigit.clearShadowLayer();
+        drawCameraBadge(c);
 
         float w = pDigit.measureText(value);
         setText(pReg, 46f, 0xE6FFFFFF, Paint.Align.LEFT);
@@ -425,6 +432,8 @@ public class HudView extends View {
         c.drawText("0", 64f, 794f, pMono);
         setText(pMono, 19f, 0xB3FFFFFF, Paint.Align.RIGHT);
         c.drawText("200", 982f, 794f, pMono);
+
+        drawIntervalBadge(c);
 
         // 限速牌：没有收到 LIMITED_SPEED 就整个不画，不猜数字
         if (state.limitKnown) {
@@ -468,6 +477,67 @@ public class HudView extends View {
             pMono.setTextSize(timeSize);
         }
         c.drawText(state.tripTime, timeX, 1010f, pMono);
+    }
+
+    private boolean cameraAlert() {
+        return state.cameraSpeedKmh > 0
+                && state.cameraDistM > 0
+                && state.cameraDistM <= 500
+                && state.speedKmh > state.cameraSpeedKmh;
+    }
+
+    private int speedColor() {
+        if (cameraAlert()) {
+            return ((android.os.SystemClock.elapsedRealtime() / 300L) & 1L) == 0L
+                    ? 0xFFFF4A42 : WHITE;
+        }
+        return state.limitKnown && state.speedKmh > state.limit ? 0xFFFF4A42 : WHITE;
+    }
+
+    private void drawCameraBadge(Canvas c) {
+        if (state.cameraSpeedKmh <= 0) {
+            return;
+        }
+        boolean alert = cameraAlert();
+        int color = alert ? 0xFFFF4A42 : 0xFF3AE2FF;
+        float x = 930f;
+        float y = 210f;
+        rect.set(x, y, x + 72f, y + 48f);
+        pFill.setColor(0xCC0B1620);
+        c.drawRoundRect(rect, 8f, 8f, pFill);
+        pStroke.setColor(color);
+        pStroke.setStrokeWidth(3f);
+        c.drawRoundRect(rect, 8f, 8f, pStroke);
+        pFill.setColor(color);
+        c.drawCircle(x + 54f, y + 24f, 10f, pFill);
+        pFill.setColor(0xFF0B1620);
+        c.drawCircle(x + 54f, y + 24f, 5f, pFill);
+        c.drawRect(x + 14f, y + 12f, x + 36f, y + 34f, pStroke);
+        setText(pDigit, 26f, color, Paint.Align.LEFT);
+        c.drawText(String.valueOf(state.cameraSpeedKmh), x + 84f, y + 34f, pDigit);
+        if (state.cameraDistM > 0) {
+            setText(pReg, 21f, alert ? 0xFFFF8A80 : 0xCCFFFFFF, Paint.Align.LEFT);
+            String d = state.cameraDistM >= 1000
+                    ? String.format(java.util.Locale.US, "%.1fkm", state.cameraDistM / 1000f)
+                    : state.cameraDistM + "m";
+            c.drawText(d, x + 84f, y + 58f, pReg);
+        }
+        if (alert) {
+            postInvalidateOnAnimation();
+        }
+    }
+
+    private void drawIntervalBadge(Canvas c) {
+        if (!state.intervalActive || state.cruise || hasLanes()) {
+            return;
+        }
+        int color = state.intervalLimit > 0 && state.intervalAvgSpeed > state.intervalLimit
+                ? 0xFFFF6B62 : 0xFF3AE2FF;
+        setText(pReg, 23f, color, Paint.Align.LEFT);
+        String text = "区间测速  均速 " + state.intervalAvgSpeed
+                + (state.intervalLimit > 0 ? "  限速 " + state.intervalLimit : "")
+                + (state.intervalEndText.isEmpty() ? "" : "  剩余 " + state.intervalEndText);
+        c.drawText(ellipsize(pReg, text, 920f), 320f, 820f, pReg);
     }
 
     private void drawNavigation(Canvas c) {
@@ -948,6 +1018,7 @@ public class HudView extends View {
             case 43: case 44: case 48: return new int[]{1, 3};
             case 45: case 46: return new int[]{2, 4};
             case 47: return new int[]{1, 4};
+            case 56: return new int[]{0, 1, 3};
             default: return new int[]{0};
         }
     }
@@ -1174,6 +1245,7 @@ public class HudView extends View {
         }
         if (hasUturnLeft || hasUturnRight) {
             float side = hasUturnLeft ? -1f : 1f;
+            float uY = branchY + (hasLeft || hasRight ? length * 0.18f : 0f);
             int branchColor = color;
             for (int i = 0; i < dirs.length; i++) {
                 if ((dirs[i] == 3 || dirs[i] == 4) && !active[i]) branchColor = dim;

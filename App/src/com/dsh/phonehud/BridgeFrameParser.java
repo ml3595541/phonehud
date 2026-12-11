@@ -36,6 +36,22 @@ final class BridgeFrameParser {
                 parseLanes(ex.optString("EXTRA_DRIVE_WAY"), state);
                 return false;
             }
+            if (key == 60021) {
+                parseCruise(ex, state);
+                return false;
+            }
+            if (key == 12011) {
+                parseExit12011(ex, state);
+                return false;
+            }
+            if (key == 12110) {
+                parseInterval(ex, state);
+                return false;
+            }
+            if (key == 10019) {
+                parseNavState(ex, state);
+                return false;
+            }
             if (key != 10001) {
                 return false;
             }
@@ -103,6 +119,12 @@ final class BridgeFrameParser {
             if (camera > 0) {
                 state.cameraDistM = camera;
             }
+            int cameraSpeed = getInt(ex, "CAMERA_SPEED");
+            if (cameraSpeed > 0) {
+                state.cameraSpeedKmh = cameraSpeed;
+            }
+            state.cameraType = getInt(ex, "CAMERA_TYPE");
+            state.nextSegRemainM = getInt(ex, "NEXT_SEG_REMAIN_DIS");
 
             state.demo = false;
             state.navLinked = true;
@@ -111,6 +133,96 @@ final class BridgeFrameParser {
         } catch (Throwable t) {
             Log.w(TAG, "bad frame: " + t.getClass().getSimpleName());
             return false;
+        }
+    }
+
+    private static void parseCruise(JSONObject ex, HudState state) {
+        state.cruise = true;
+        state.navLinked = true;
+        state.demo = false;
+        int speed = getInt(ex, "CUR_SPEED");
+        if (speed >= 0 && speed < 300) {
+            state.speedKmh = speed;
+            state.carSpeedValid = true;
+            state.lastCarSpeedMs = android.os.SystemClock.elapsedRealtime();
+        }
+        String road = getString(ex, "CUR_ROAD_NAME");
+        if (road.isEmpty()) {
+            road = getString(ex, "ROAD_NAME");
+        }
+        state.cruiseRoad = road;
+        state.road = road;
+        int limit = getInt(ex, "LIMITED_SPEED");
+        if (limit > 0) {
+            state.limit = limit;
+            state.limitKnown = true;
+        }
+        int camera = getInt(ex, "CAMERA_DIST");
+        if (camera > 0) {
+            state.cameraDistM = camera;
+        }
+        int cameraSpeed = getInt(ex, "CAMERA_SPEED");
+        if (cameraSpeed > 0) {
+            state.cameraSpeedKmh = cameraSpeed;
+        }
+        state.cameraType = getInt(ex, "CAMERA_TYPE");
+    }
+
+    private static void parseExit12011(JSONObject ex, HudState state) {
+        String direction = getString(ex, "EXIT_INFO_DIRECTION");
+        int num = getInt(ex, "EXIT_INFO_EXIT_NAME_NUM");
+        String label = direction;
+        int comma = label.indexOf(',');
+        if (comma > 0) {
+            label = label.substring(0, comma);
+        }
+        if (label.isEmpty() && num > 0) {
+            label = String.valueOf(num);
+        }
+        if (label.isEmpty()) {
+            return;
+        }
+        state.exit12011Label = label;
+        state.exit12011Distance = getInt(ex, "EXIT_INFO_DISTANCE");
+        if (state.lastExitName.isEmpty()) {
+            boolean left = label.contains("左");
+            state.maneuver = left ? "exit_left" : "exit_right";
+            state.road = "出口 " + label;
+            state.next = "";
+            if (state.exit12011Distance > 0) {
+                state.distanceM = state.exit12011Distance;
+            }
+            state.navLinked = true;
+        }
+    }
+
+    private static void parseInterval(JSONObject ex, HudState state) {
+        state.intervalActive = true;
+        state.intervalAvgSpeed = getInt(ex, "AVERAGE_SPEED");
+        state.intervalLimit = getInt(ex, "LIMITED_SPEED");
+        state.intervalStartText = getString(ex, "START_DISTANCE_TEXT");
+        state.intervalEndText = getString(ex, "END_DISTANCE_TEXT");
+        int start = getInt(ex, "START_DISTANCE");
+        if (start > 0 && state.intervalStartText.isEmpty()) {
+            state.intervalStartText = start >= 1000
+                    ? String.format(java.util.Locale.US, "%.1fkm", start / 1000f)
+                    : start + "m";
+        }
+    }
+
+    private static void parseNavState(JSONObject ex, HudState state) {
+        int st = getInt(ex, "EXTRA_STATE");
+        if (st == 9 || st == 25) {
+            state.navLinked = false;
+            state.cruise = false;
+            state.lanes.clear();
+            state.lastLaneMs = 0L;
+        } else if (st == 8) {
+            state.navLinked = true;
+            state.cruise = false;
+        } else if (st == 24) {
+            state.navLinked = true;
+            state.cruise = true;
         }
     }
 

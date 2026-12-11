@@ -78,7 +78,8 @@ public class WifiClient {
 
     public void send(Intent intent) {
         int key = intent.getIntExtra("KEY_TYPE", 0);
-        if (key != 10001 && key != 60073 && key != 13011 && key != 13012) {
+        if (key != 10001 && key != 60073 && key != 13011 && key != 13012
+                && key != 60021 && key != 12011 && key != 12110 && key != 10019) {
             return;
         }
         String line;
