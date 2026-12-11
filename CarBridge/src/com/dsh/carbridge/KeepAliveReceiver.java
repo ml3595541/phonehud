@@ -14,6 +14,11 @@ public class KeepAliveReceiver extends BroadcastReceiver {
     @Override
     public void onReceive(Context context, Intent intent) {
         Log.d(TAG, "keepalive action=" + (intent == null ? "null" : intent.getAction()));
+        if (!context.getSharedPreferences("carbridge", Context.MODE_PRIVATE)
+                .getBoolean("autoStart", true)) {
+            KeepAlive.cancel(context);
+            return;
+        }
         Intent service = new Intent(context, BridgeService.class);
         try {
             if (Build.VERSION.SDK_INT >= 26) {

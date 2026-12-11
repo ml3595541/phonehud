@@ -37,6 +37,7 @@ public class WifiNavSource {
     private volatile boolean running;
     private volatile ServerSocket server;
     private int port = PORT;
+    private PhoneDiscoveryResponder discovery;
     private boolean connected;
 
     public WifiNavSource(HudState state, Listener listener) {
@@ -62,6 +63,8 @@ public class WifiNavSource {
             }, "hud-wifi-accept");
             thread.setDaemon(true);
             thread.start();
+            discovery = new PhoneDiscoveryResponder();
+            discovery.start();
         }
     }
 
@@ -76,6 +79,10 @@ public class WifiNavSource {
             connected = false;
             closeQuietly(server);
             server = null;
+            if (discovery != null) {
+                discovery.stop();
+                discovery = null;
+            }
             for (Socket socket : clients) {
                 closeQuietly(socket);
             }

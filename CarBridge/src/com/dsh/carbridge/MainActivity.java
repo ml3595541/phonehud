@@ -5,6 +5,8 @@ import android.app.Activity;
 import android.bluetooth.BluetoothAdapter;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -14,6 +16,7 @@ import android.os.PowerManager;
 import android.provider.Settings;
 import android.view.View;
 import android.widget.Button;
+import android.widget.CheckBox;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -72,35 +75,78 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        if (Build.VERSION.SDK_INT >= 21) {
+            getWindow().setStatusBarColor(0xFF04070B);
+            getWindow().setNavigationBarColor(0xFF04070B);
+        }
         adapter = BluetoothAdapter.getDefaultAdapter();
 
         ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(true);
+        scroll.setBackgroundColor(0xFF04070B);
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        int pad = Math.round(18 * getResources().getDisplayMetrics().density);
+        int pad = dp(20);
         root.setPadding(pad, pad, pad, pad);
         scroll.addView(root);
 
+        TextView kicker = new TextView(this);
+        kicker.setText("CAR BRIDGE // RELAY");
+        kicker.setTextSize(11f);
+        kicker.setTextColor(0xFF3AE2FF);
+        spacing(kicker, 0.22f);
+        kicker.setTypeface(Typeface.MONOSPACE);
+        root.addView(kicker);
+
         TextView title = new TextView(this);
-        title.setText("HUD 车机桥");
-        title.setTextSize(26f);
+        title.setText("车机桥接插件");
+        title.setTextSize(28f);
+        title.setTextColor(0xFFECF6FF);
+        title.setTypeface(Typeface.DEFAULT_BOLD);
+        title.setPadding(0, dp(4), 0, 0);
         root.addView(title);
 
+        TextView subtitle = new TextView(this);
+        subtitle.setText("AMAP AUTO  →  PHONE HUD");
+        subtitle.setTextSize(12f);
+        subtitle.setTextColor(0xFF7E94A8);
+        spacing(subtitle, 0.12f);
+        subtitle.setTypeface(Typeface.MONOSPACE);
+        subtitle.setPadding(0, dp(4), 0, dp(12));
+        root.addView(subtitle);
+
+        View line = new View(this);
+        LinearLayout.LayoutParams lineParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(1));
+        lineParams.bottomMargin = dp(14);
+        line.setLayoutParams(lineParams);
+        line.setBackgroundColor(0x553AE2FF);
+        root.addView(line);
+
         TextView hint = new TextView(this);
-        hint.setText("采集高德车机版广播，通过蓝牙 SPP 或 WiFi TCP 发给手机 HUD。\n"
-                + "蓝牙：手机先和本车机配对。\n"
-                + "WiFi：手机开热点，车机连手机热点；这里填手机 IP（默认 192.168.43.1）和 19800。");
-        hint.setTextSize(15f);
-        hint.setPadding(0, pad / 2, 0, pad);
+        hint.setText("采集高德车机版广播，通过蓝牙 SPP + WiFi 双通道发给手机 HUD。\n"
+                + "WiFi 稳定时优先 WiFi，断开后自动切蓝牙；手机开热点时无需手动填 IP。");
+        hint.setTextSize(13f);
+        hint.setTextColor(0xFFA8C0D0);
+        hint.setLineSpacing(dp(3), 1f);
+        hint.setPadding(0, 0, 0, dp(14));
         root.addView(hint);
 
         info = new TextView(this);
-        info.setTextSize(15f);
-        info.setPadding(0, 0, 0, pad);
-        root.addView(info);
+        info.setTextSize(12f);
+        info.setTextColor(0xFFB8D8E8);
+        info.setTypeface(Typeface.MONOSPACE);
+        info.setLineSpacing(dp(3), 1f);
+        info.setPadding(dp(14), dp(14), dp(14), dp(14));
+        info.setBackground(panel(0xFF0B131B, 0x553AE2FF, 12));
+        LinearLayout.LayoutParams infoParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        infoParams.bottomMargin = dp(14);
+        root.addView(info, infoParams);
 
         toggle = new Button(this);
         toggle.setText("启动桥接");
+        stylePrimary(toggle);
         toggle.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -114,7 +160,8 @@ public class MainActivity extends Activity {
         root.addView(toggle);
 
         Button phoneCfg = new Button(this);
-        phoneCfg.setText("设置手机热点 IP / 端口");
+        phoneCfg.setText("设置手机 IP / 自动搜索");
+        styleGhost(phoneCfg);
         phoneCfg.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -123,10 +170,62 @@ public class MainActivity extends Activity {
         });
         root.addView(phoneCfg);
 
+        LinearLayout bootCard = new LinearLayout(this);
+        bootCard.setOrientation(LinearLayout.VERTICAL);
+        bootCard.setPadding(dp(14), dp(10), dp(14), dp(10));
+        bootCard.setBackground(panel(0xFF0B131B, 0x333AE2FF, 12));
+        LinearLayout.LayoutParams bootParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        bootParams.topMargin = dp(10);
+        root.addView(bootCard, bootParams);
+
+        android.widget.CheckBox autoStart = new android.widget.CheckBox(this);
+        autoStart.setText("开机自动启动桥接");
+        autoStart.setTextSize(14f);
+        autoStart.setTextColor(0xFFECF6FF);
+        autoStart.setChecked(getSharedPreferences("carbridge", MODE_PRIVATE)
+                .getBoolean("autoStart", true));
+        autoStart.setOnCheckedChangeListener(new android.widget.CompoundButton.OnCheckedChangeListener() {
+            @Override
+            public void onCheckedChanged(android.widget.CompoundButton buttonView, boolean isChecked) {
+                getSharedPreferences("carbridge", MODE_PRIVATE).edit()
+                        .putBoolean("autoStart", isChecked).apply();
+                if (isChecked) {
+                    KeepAlive.schedule(MainActivity.this);
+                } else {
+                    KeepAlive.cancel(MainActivity.this);
+                }
+            }
+        });
+        bootCard.addView(autoStart);
+
+        android.widget.CheckBox openAuto = new android.widget.CheckBox(this);
+        openAuto.setText("打开 App 自动启动桥接");
+        openAuto.setTextSize(14f);
+        openAuto.setTextColor(0xFFECF6FF);
+        openAuto.setChecked(getSharedPreferences("carbridge", MODE_PRIVATE)
+                .getBoolean("openAutoStart", true));
+        openAuto.setOnCheckedChangeListener(new android.widget.CompoundButton.OnCheckedChangeListener() {
+            @Override
+            public void onCheckedChanged(android.widget.CompoundButton buttonView, boolean isChecked) {
+                getSharedPreferences("carbridge", MODE_PRIVATE).edit()
+                        .putBoolean("openAutoStart", isChecked).apply();
+            }
+        });
+        bootCard.addView(openAuto);
+
+        TextView bootHint = new TextView(this);
+        bootHint.setText("需要系统允许自启动；部分车机还要加电池白名单。");
+        bootHint.setTextSize(11f);
+        bootHint.setTextColor(0xFF6E8496);
+        bootCard.addView(bootHint);
+
         TextView permTitle = new TextView(this);
         permTitle.setText("权限与保活");
-        permTitle.setTextSize(20f);
-        permTitle.setPadding(0, pad, 0, pad / 2);
+        permTitle.setTextSize(18f);
+        permTitle.setTextColor(0xFF3AE2FF);
+        spacing(permTitle, 0.08f);
+        permTitle.setPadding(0, dp(20), 0, dp(10));
         root.addView(permTitle);
 
         Row bt = addRow(root, "蓝牙权限",
@@ -171,24 +270,43 @@ public class MainActivity extends Activity {
                     }
                 });
         bg.state.setText("需要时在系统设置里允许");
-        bg.action.setText("打开应用设置");
+        bg.action.setText("打开设置");
 
         TextView note = new TextView(this);
-        note.setText("保活说明：前台服务 + 常驻通知 + 开机自启 + 两分钟闹钟兜底 + 部分唤醒锁。\n"
+        note.setText("保活：前台服务 + 常驻通知 + 开机自启 + 两分钟闹钟兜底 + 唤醒锁。\n"
                 + "如果车机系统仍然杀进程，请在「自启动/后台运行」里允许本应用。");
-        note.setTextSize(13f);
-        note.setPadding(0, pad, 0, 0);
+        note.setTextSize(11f);
+        note.setTextColor(0xFF6E8496);
+        note.setLineSpacing(dp(2), 1f);
+        note.setPadding(0, dp(16), 0, 0);
         root.addView(note);
 
         setContentView(scroll);
+
+        if (getSharedPreferences("carbridge", MODE_PRIVATE)
+                .getBoolean("openAutoStart", true)
+                && !BridgeService.running) {
+            handler.postDelayed(new Runnable() {
+                @Override
+                public void run() {
+                    if (!isFinishing() && !BridgeService.running) {
+                        startBridge();
+                    }
+                }
+            }, 450L);
+        }
     }
 
     private Row addRow(LinearLayout parent, String title, String desc,
                        View.OnClickListener action) {
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setPadding(0, Math.round(8 * getResources().getDisplayMetrics().density),
-                0, Math.round(8 * getResources().getDisplayMetrics().density));
+        row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        row.setPadding(dp(14), dp(12), dp(12), dp(12));
+        row.setBackground(panel(0xFF0B131B, 0x2E3AE2FF, 12));
+        LinearLayout.LayoutParams rowParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        rowParams.bottomMargin = dp(8);
 
         LinearLayout text = new LinearLayout(this);
         text.setOrientation(LinearLayout.VERTICAL);
@@ -198,25 +316,69 @@ public class MainActivity extends Activity {
 
         TextView name = new TextView(this);
         name.setText(title);
-        name.setTextSize(16f);
+        name.setTextSize(15f);
+        name.setTextColor(0xFFECF6FF);
+        name.setTypeface(Typeface.DEFAULT_BOLD);
         text.addView(name);
 
         TextView detail = new TextView(this);
         detail.setText(desc);
-        detail.setTextSize(13f);
+        detail.setTextSize(12f);
+        detail.setTextColor(0xFF6E8496);
+        detail.setPadding(0, dp(2), 0, 0);
         text.addView(detail);
 
         TextView state = new TextView(this);
-        state.setTextSize(13f);
+        state.setTextSize(12f);
+        state.setTextColor(0xFF7E94A8);
+        state.setPadding(0, dp(3), 0, 0);
         text.addView(state);
 
         Button button = new Button(this);
         button.setText("去设置");
+        styleGhost(button);
+        button.setMinWidth(dp(86));
         button.setOnClickListener(action);
         row.addView(button);
 
-        parent.addView(row);
+        parent.addView(row, rowParams);
         return new Row(state, button);
+    }
+
+    private int dp(int value) {
+        return Math.round(value * getResources().getDisplayMetrics().density);
+    }
+
+    private void spacing(TextView view, float value) {
+        if (Build.VERSION.SDK_INT >= 21) {
+            view.setLetterSpacing(value);
+        }
+    }
+
+    private GradientDrawable panel(int fill, int stroke, int radius) {
+        GradientDrawable drawable = new GradientDrawable();
+        drawable.setColor(fill);
+        drawable.setCornerRadius(dp(radius));
+        if (stroke != 0) {
+            drawable.setStroke(dp(1), stroke);
+        }
+        return drawable;
+    }
+
+    private void stylePrimary(Button button) {
+        button.setAllCaps(false);
+        button.setTextSize(15f);
+        button.setTextColor(0xFF031018);
+        button.setTypeface(Typeface.DEFAULT_BOLD);
+        button.setMinHeight(dp(50));
+        button.setBackground(panel(0xFF3AE2FF, 0, 12));
+    }
+
+    private void styleGhost(Button button) {
+        button.setAllCaps(false);
+        button.setTextSize(12f);
+        button.setTextColor(0xFF3AE2FF);
+        button.setBackground(panel(0xFF0B131B, 0x663AE2FF, 10));
     }
 
     @Override
@@ -248,12 +410,13 @@ public class MainActivity extends Activity {
             address = "?";
         }
         String phoneIp = getSharedPreferences("carbridge", MODE_PRIVATE)
-                .getString("phoneIp", "192.168.43.1");
+                .getString("phoneIp", "auto");
         int phonePort = getSharedPreferences("carbridge", MODE_PRIVATE)
                 .getInt("phonePort", 19800);
         info.setText("蓝牙名：" + (name == null ? "?" : name)
                 + "\n蓝牙地址：" + (address == null ? "?" : address)
-                + "\n手机热点：" + phoneIp + ":" + phonePort
+                + "\n手机热点：" + ("auto".equalsIgnoreCase(phoneIp)
+                        ? "自动搜索" : phoneIp + ":" + phonePort)
                 + "\n蓝牙通道：" + BridgeService.btStatus
                 + "\nWiFi 通道：" + BridgeService.wifiStatus
                 + (WifiClient.lastError.isEmpty() ? "" : "\nWiFi 错误：" + WifiClient.lastError)
@@ -271,9 +434,9 @@ public class MainActivity extends Activity {
         box.setPadding(pad, pad, pad, pad);
 
         final android.widget.EditText ip = new android.widget.EditText(this);
-        ip.setHint("手机 IP，例如 192.168.43.1");
+        ip.setHint("手机 IP；留空或填 auto 自动搜索");
         ip.setText(getSharedPreferences("carbridge", MODE_PRIVATE)
-                .getString("phoneIp", "192.168.43.1"));
+                .getString("phoneIp", "auto"));
         box.addView(ip);
 
         final android.widget.EditText port = new android.widget.EditText(this);
@@ -291,6 +454,9 @@ public class MainActivity extends Activity {
                     @Override
                     public void onClick(android.content.DialogInterface dialog, int which) {
                         String host = ip.getText().toString().trim();
+                        if (host.isEmpty()) {
+                            host = "auto";
+                        }
                         int p;
                         try {
                             p = Integer.parseInt(port.getText().toString().trim());
@@ -377,18 +543,21 @@ public class MainActivity extends Activity {
         }
         boolean bt = hasBtPermission();
         btState.setText(bt ? "已授权" : "未授权");
+        btState.setTextColor(bt ? 0xFF00D67A : 0xFFFFBA28);
         btAction.setText(bt ? "已授权" : "去授权");
         btAction.setEnabled(!bt);
 
         boolean notif = hasNotificationPermission();
         notifState.setText(Build.VERSION.SDK_INT >= 33
                 ? (notif ? "已授权" : "未授权") : "系统版本无需授权");
+        notifState.setTextColor(notif ? 0xFF00D67A : 0xFFFFBA28);
         notifAction.setText(notif ? "已授权" : "去授权");
         notifAction.setEnabled(!notif && Build.VERSION.SDK_INT >= 33);
 
         boolean battery = ignoringBattery();
         batteryState.setText(Build.VERSION.SDK_INT >= 23
                 ? (battery ? "已加入白名单" : "未加入") : "系统版本无需设置");
+        batteryState.setTextColor(battery ? 0xFF00D67A : 0xFFFFBA28);
         batteryAction.setText(battery ? "已加入" : "去设置");
         batteryAction.setEnabled(!battery && Build.VERSION.SDK_INT >= 23);
     }

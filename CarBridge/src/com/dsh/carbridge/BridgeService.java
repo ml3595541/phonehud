@@ -72,10 +72,14 @@ public class BridgeService extends Service {
                 publishStatus();
             }
         });
-        String phoneIp = getSharedPreferences("carbridge", MODE_PRIVATE)
-                .getString("phoneIp", "192.168.43.1");
-        int phonePort = getSharedPreferences("carbridge", MODE_PRIVATE)
-                .getInt("phonePort", 19800);
+        android.content.SharedPreferences prefs =
+                getSharedPreferences("carbridge", MODE_PRIVATE);
+        if (!prefs.getBoolean("autoDiscoverV1", false)) {
+            prefs.edit().putString("phoneIp", "auto")
+                    .putBoolean("autoDiscoverV1", true).apply();
+        }
+        String phoneIp = prefs.getString("phoneIp", "auto");
+        int phonePort = prefs.getInt("phonePort", 19800);
         wifi.start(phoneIp, phonePort);
 
         discovery = new DiscoveryResponder();
@@ -103,11 +107,13 @@ public class BridgeService extends Service {
                             + " LIMIT=" + intent.getIntExtra("LIMITED_SPEED", 0)
                             + " SPEED=" + intent.getIntExtra("CUR_SPEED", 0);
                 }
-                if (server != null) {
-                    server.send(intent);
-                }
+                // WiFi 稳定时只走 WiFi；WiFi 断开时自动回退到蓝牙
+                boolean wifiConnected = wifi != null && wifi.isConnected();
                 if (wifi != null) {
                     wifi.send(intent);
+                }
+                if (!wifiConnected && server != null) {
+                    server.send(intent);
                 }
             }
         };

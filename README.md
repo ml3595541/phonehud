@@ -1,8 +1,8 @@
 # PhoneHUD：闲置手机变身车载 HUD
 
-> 2.0.1 正式版 · 把吃灰的 Android 手机变成一块车载抬头显示：车速、导航、红绿灯读秒、前方路况，一屏显示。
+> 2.1.0 正式版 · 把吃灰的 Android 手机变成一块车载抬头显示：车速、导航、红绿灯读秒、前方路况，一屏显示。
 
-[![Release](https://img.shields.io/badge/release-2.0.1-3AE2FF)](https://github.com/ml3595541/phonehud/releases/tag/v2.0.1)
+[![Release](https://img.shields.io/badge/release-2.1.0-3AE2FF)](https://github.com/ml3595541/phonehud/releases/tag/v2.1.0)
 [![Android](https://img.shields.io/badge/Android-7.0%2B-3DDC84)](https://developer.android.com/)
 [![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
@@ -72,6 +72,18 @@ PhoneHUD 的目标不是“再做一个导航”，而是把车机高德里**已
 - 保留限速、里程/用时、红绿灯读秒；
 - 导航时自动恢复完整布局。
 
+### 自动连接与双通道
+
+- 手机默认「自动（WiFi + 蓝牙）」；
+- 车机默认自动搜索手机 IP，无需手填；
+- WiFi 稳定时优先 WiFi，断开后自动切蓝牙；
+- 手机端 WiFi 高功率锁，减少延迟。
+
+### 开机自启动
+
+- 手机 HUD 设置里有「开机自动启动 HUD」；
+- 车机桥接插件打开 App 默认自动启动桥接；首页可关闭「打开 App 自动启动桥接」和「开机自动启动桥接」。
+
 ### 镜像 / 常亮 / 暗色
 
 - 双击屏幕切换镜像，适配前挡风反射；
@@ -118,17 +130,17 @@ WiFi 采用 `gps流转/LaneNav` 的结构：
 
 ### 1. 安装
 
-从 [Releases](https://github.com/ml3595541/phonehud/releases/tag/v2.0.1) 下载：
+从 [Releases](https://github.com/ml3595541/phonehud/releases/tag/v2.1.0) 下载：
 
-- [PhoneHUD-2.0.1.apk](https://github.com/ml3595541/phonehud/releases/download/v2.0.1/PhoneHUD-2.0.1.apk) → 手机
-- [CarBridge-2.0.1.apk](https://github.com/ml3595541/phonehud/releases/download/v2.0.1/CarBridge-2.0.1.apk) → 车机
-- [正式版打包下载](https://github.com/ml3595541/phonehud/releases/download/v2.0.1/PhoneHUD-2.0.1-official.zip)（两个 APK + 使用说明）
+- [PhoneHUD-2.1.0.apk](https://github.com/ml3595541/phonehud/releases/download/v2.1.0/PhoneHUD-2.1.0.apk) → 手机
+- [CarBridge-2.1.0.apk](https://github.com/ml3595541/phonehud/releases/download/v2.1.0/CarBridge-2.1.0.apk) → 车机
+- [正式版打包下载](https://github.com/ml3595541/phonehud/releases/download/v2.1.0/PhoneHUD-2.1.0-official.zip)（两个 APK + 使用说明）
 
 或：
 
 ```bash
-adb install -r 正式版/手机端HUD-2.0.1.apk
-adb install -r 正式版/车机桥接插件-2.0.1.apk
+adb install -r 正式版/手机端HUD-2.1.0.apk
+adb install -r 正式版/车机桥接插件-2.1.0.apk
 ```
 
 ### 2. 手机开热点

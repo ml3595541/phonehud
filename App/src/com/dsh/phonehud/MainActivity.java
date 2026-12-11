@@ -11,6 +11,7 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
+import android.net.wifi.WifiManager;
 import android.os.BatteryManager;
 import android.os.Build;
 import android.os.Bundle;
@@ -77,6 +78,7 @@ public class MainActivity extends Activity implements HudView.Listener {
     private float tripMeters;
     private boolean gpsRunning;
     private boolean batteryRegistered;
+    private WifiManager.WifiLock wifiLock;
 
     private final Runnable ticker = new Runnable() {
         @Override
@@ -156,7 +158,13 @@ public class MainActivity extends Activity implements HudView.Listener {
         state = new HudState();
         state.mirror = prefs.getBoolean("mirror", false);
         state.demoSpeed = prefs.getBoolean("demospeed", true);
-        sourceMode = prefs.getInt("srcMode", SRC_AUTO);
+        if (!prefs.getBoolean("autoDefaultV1", false)) {
+            sourceMode = SRC_AUTO;
+            prefs.edit().putInt("srcMode", SRC_AUTO)
+                    .putBoolean("autoDefaultV1", true).apply();
+        } else {
+            sourceMode = prefs.getInt("srcMode", SRC_AUTO);
+        }
 
         nav = new MockNavSource(state);
         hud = new HudView(this, state, this);
@@ -300,6 +308,7 @@ public class MainActivity extends Activity implements HudView.Listener {
         if (wifiSource != null) {
             wifiSource.stop();
         }
+        releaseWifiLock();
         if (gps != null) {
             gps.stop();
             gps = null;
@@ -551,7 +560,20 @@ public class MainActivity extends Activity implements HudView.Listener {
         note.setTextSize(13f);
         note.setPadding(0, dp(12), 0, 0);
 
+        CheckBox bootStart = new CheckBox(this);
+        bootStart.setText("开机自动启动 HUD");
+        bootStart.setTextColor(0xFFECF6FF);
+        bootStart.setTextSize(15f);
+        bootStart.setChecked(prefs.getBoolean("bootStart", true));
+        bootStart.setOnCheckedChangeListener(new android.widget.CompoundButton.OnCheckedChangeListener() {
+            @Override
+            public void onCheckedChanged(android.widget.CompoundButton buttonView, boolean isChecked) {
+                prefs.edit().putBoolean("bootStart", isChecked).apply();
+            }
+        });
+
         box.addView(mirror);
+        box.addView(bootStart);
         box.addView(sourceGroup);
         box.addView(demoSpeed);
         box.addView(btPick);
@@ -576,6 +598,7 @@ public class MainActivity extends Activity implements HudView.Listener {
     }
 
     private void applySource() {
+        releaseWifiLock();
         carSource.stop();
         linkSource.stop();
         if (btSource != null) {
@@ -739,8 +762,37 @@ public class MainActivity extends Activity implements HudView.Listener {
     }
 
     private void startWifi() {
+        acquireWifiLock();
         if (wifiSource != null) {
             wifiSource.start(wifiPort);
+        }
+    }
+
+    private void acquireWifiLock() {
+        try {
+            if (wifiLock == null) {
+                WifiManager manager = (WifiManager) getApplicationContext()
+                        .getSystemService(Context.WIFI_SERVICE);
+                if (manager == null) {
+                    return;
+                }
+                wifiLock = manager.createWifiLock(
+                        WifiManager.WIFI_MODE_FULL_HIGH_PERF, "PhoneHUD:wifi");
+                wifiLock.setReferenceCounted(false);
+            }
+            if (!wifiLock.isHeld()) {
+                wifiLock.acquire();
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private void releaseWifiLock() {
+        try {
+            if (wifiLock != null && wifiLock.isHeld()) {
+                wifiLock.release();
+            }
+        } catch (Throwable ignored) {
         }
     }
 

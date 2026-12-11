@@ -71,6 +71,11 @@ public class WifiClient {
     }
 
     /** 广播线程只做 JSON 和入队，不直接写 socket、不关 socket。 */
+    public boolean isConnected() {
+        Socket s = socket;
+        return running && output != null && s != null && !s.isClosed();
+    }
+
     public void send(Intent intent) {
         int key = intent.getIntExtra("KEY_TYPE", 0);
         if (key != 10001 && key != 60073 && key != 13011) {
@@ -97,14 +102,27 @@ public class WifiClient {
     private void loop() {
         while (running) {
             Socket client = null;
+            String targetHost = host;
+            int targetPort = port;
             try {
+                if ("auto".equalsIgnoreCase(host)) {
+                    status("正在搜索手机 HUD…");
+                    PhoneDiscovery.Device found = PhoneDiscovery.discover(1500);
+                    if (found != null) {
+                        targetHost = found.ip;
+                        targetPort = found.port;
+                    } else {
+                        targetHost = "192.168.43.1";
+                        targetPort = 19800;
+                    }
+                }
                 client = new Socket();
                 client.setTcpNoDelay(true);
-                client.connect(new InetSocketAddress(host, port), 3000);
+                client.connect(new InetSocketAddress(targetHost, targetPort), 3000);
                 socket = client;
                 output = client.getOutputStream();
-                status("手机已连接 " + host + ":" + port);
-                Log.d(TAG, "wifi connected " + host + ":" + port);
+                status("手机已连接 " + targetHost + ":" + targetPort);
+                Log.d(TAG, "wifi connected " + targetHost + ":" + targetPort);
 
                 while (running && !client.isClosed()) {
                     String line = queue.poll(2, TimeUnit.SECONDS);
@@ -127,7 +145,7 @@ public class WifiClient {
                 socket = null;
                 closeQuietly(client);
                 if (running) {
-                    status("等待手机 " + host + ":" + port);
+                    status("等待手机 " + targetHost + ":" + targetPort);
                 }
             }
             if (running) {

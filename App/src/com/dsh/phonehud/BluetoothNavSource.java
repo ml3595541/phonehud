@@ -126,6 +126,11 @@ public class BluetoothNavSource {
     }
 
     private void handle(String line) {
+        // 自动模式：WiFi 数据新鲜时优先 WiFi，蓝牙只在 WiFi 掉线后接管
+        if (state.autoMode
+                && SystemClock.elapsedRealtime() - state.lastWifiFrameMs < 2500L) {
+            return;
+        }
         if (BridgeFrameParser.handle(line, state)) {
             if (!state.autoMode) {
                 state.source = "bt";
