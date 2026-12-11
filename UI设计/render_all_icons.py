@@ -62,7 +62,9 @@ def draw_icon(d, kind, cx, cy, width=78, length=300, color=CYAN):
     elif kind=='unlined':
         d.line([(cx-width*.75,cy-half),(cx-width*.75,cy+half)],fill=(58,226,255,110),width=2)
         d.line([(cx+width*.75,cy-half),(cx+width*.75,cy+half)],fill=(58,226,255,110),width=2)
-        d.text((cx-29,cy-11),'未划线',font=font(19),fill=(160,210,225))
+        for j,ch in enumerate('未划线'):
+            f=font(19,CN_FONT)
+            d.text((cx,cy-22+j*22),ch,font=f,fill=(160,210,225),anchor='mm')
     else:
         # combined: straight plus branches
         has_straight='straight' in kind
@@ -85,7 +87,7 @@ def main():
     for x in range(0,W,120): d.line([(x,0),(x,H)],fill=(90,160,190,10))
     for y in range(0,H,120): d.line([(0,y),(W,y)],fill=(90,160,190,10))
     text(d,'PhoneHUD  车道箭头图标总览',70,55,46,WHITE)
-    text(d,'2.1.19 - 50度三角 / 线宽加粗 / 组合箭头单图标',70,115,24,(110,180,205))
+    text(d,'2.1.22 - 50度三角 / 线宽加粗 / 组合箭头单图标',70,115,24,(110,180,205))
     items=[
         ('straight','直行'),('left','左转'),('right','右转'),
         ('uturn_left','左掉头'),('uturn_right','右掉头'),

@@ -1075,17 +1075,17 @@ public class HudView extends View {
     private void drawSpecialLane(Canvas c, float cx, float cy, float length, float width,
                                  int icon) {
         float half = length / 2f;
-        pStroke.setColor(0x553AE2FF);
-        pStroke.setStrokeWidth(3f);
+        pStroke.setColor(0x663AE2FF);
+        pStroke.setStrokeWidth(6f);
         pStroke.setPathEffect(new android.graphics.DashPathEffect(
-                new float[]{14f, 12f}, 0f));
-        float side = width * 0.75f;
+                new float[]{28f, 18f}, 0f));
+        float side = width * 0.58f;
         c.drawLine(cx - side, cy - half, cx - side, cy + half, pStroke);
         c.drawLine(cx + side, cy - half, cx + side, cy + half, pStroke);
         pStroke.setPathEffect(null);
 
         String label = specialLaneLabel(icon);
-        float size = Math.min(30f, width * 0.42f);
+        float size = Math.min(38f, width * 0.55f);
         setText(pReg, size, 0xCC3AE2FF, Paint.Align.CENTER);
         float step = size * 1.16f;
         float startY = cy - (label.length() - 1) * step / 2f + size * 0.35f;
