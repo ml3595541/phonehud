@@ -354,7 +354,7 @@ public class HudView extends View {
             setText(pReg, 34f, 0xCCFFFFFF, Paint.Align.CENTER);
             c.drawText(ellipsize(pReg, state.cruiseRoad, 900f), 1200f, 820f, pReg);
         }
-        drawIntervalBadge(c);
+        drawIntervalPanel(c);
 
         if (state.limitKnown) {
             pFill.setColor(0xFF0A0E14);
@@ -433,7 +433,7 @@ public class HudView extends View {
         setText(pMono, 19f, 0xB3FFFFFF, Paint.Align.RIGHT);
         c.drawText("200", 982f, 794f, pMono);
 
-        drawIntervalBadge(c);
+        drawIntervalPanel(c);
 
         // 限速牌：没有收到 LIMITED_SPEED 就整个不画，不猜数字
         if (state.limitKnown) {
@@ -527,17 +527,36 @@ public class HudView extends View {
         }
     }
 
-    private void drawIntervalBadge(Canvas c) {
+    private void drawIntervalPanel(Canvas c) {
         if (!state.intervalActive || state.cruise || hasLanes()) {
             return;
         }
-        int color = state.intervalLimit > 0 && state.intervalAvgSpeed > state.intervalLimit
-                ? 0xFFFF6B62 : 0xFF3AE2FF;
-        setText(pReg, 23f, color, Paint.Align.LEFT);
-        String text = "区间测速  均速 " + state.intervalAvgSpeed
-                + (state.intervalLimit > 0 ? "  限速 " + state.intervalLimit : "")
-                + (state.intervalEndText.isEmpty() ? "" : "  剩余 " + state.intervalEndText);
-        c.drawText(ellipsize(pReg, text, 920f), 320f, 820f, pReg);
+        boolean over = state.intervalLimit > 0 && state.intervalAvgSpeed > state.intervalLimit;
+        boolean blink = over && ((android.os.SystemClock.elapsedRealtime() / 900L) & 1L) == 0L;
+        int color = over ? (blink ? 0xFFFF4A42 : WHITE) : 0xFF3AE2FF;
+        float cx = 1727f;
+        setText(pReg, 24f, 0xCC7E94A8, Paint.Align.CENTER);
+        c.drawText("区间测速", cx, 272f, pReg);
+        if (state.intervalAvgSpeed > 0) {
+            setText(pDigit, 112f, color, Paint.Align.CENTER);
+            if (over) {
+                pDigit.setShadowLayer(36f, 0f, 0f, 0xCCFF4A42);
+            }
+            c.drawText(String.valueOf(state.intervalAvgSpeed), cx - 30f, 388f, pDigit);
+            pDigit.clearShadowLayer();
+            setText(pReg, 30f, color, Paint.Align.LEFT);
+            c.drawText("km/h", cx + 52f, 378f, pReg);
+        } else if (!state.intervalStartText.isEmpty()) {
+            setText(pReg, 34f, color, Paint.Align.CENTER);
+            c.drawText("前方 " + state.intervalStartText + " 进入", cx, 370f, pReg);
+        }
+        if (!state.intervalEndText.isEmpty()) {
+            setText(pReg, 28f, 0xCCFFFFFF, Paint.Align.CENTER);
+            c.drawText("剩余区间 " + state.intervalEndText, cx, 430f, pReg);
+        }
+        if (over) {
+            postInvalidateOnAnimation();
+        }
     }
 
     private void drawNavigation(Canvas c) {
@@ -1245,7 +1264,7 @@ public class HudView extends View {
         }
         if (hasUturnLeft || hasUturnRight) {
             float side = hasUturnLeft ? -1f : 1f;
-            float uY = branchY + (hasLeft || hasRight ? length * 0.18f : 0f);
+            float uY = branchY + (hasLeft || hasRight ? length * 0.30f : 0f);
             int branchColor = color;
             for (int i = 0; i < dirs.length; i++) {
                 if ((dirs[i] == 3 || dirs[i] == 4) && !active[i]) branchColor = dim;
