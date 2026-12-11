@@ -12,12 +12,14 @@ import android.content.IntentFilter;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.net.wifi.WifiManager;
+import android.net.Uri;
 import android.os.BatteryManager;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
+import android.provider.Settings;
 import android.text.InputType;
 import android.view.View;
 import android.view.Window;
@@ -574,6 +576,32 @@ public class MainActivity extends Activity implements HudView.Listener {
 
         box.addView(mirror);
         box.addView(bootStart);
+
+        TextView bootNote = new TextView(this);
+        bootNote.setText("开机自启需要「显示在其他应用上层」权限；否则 Android 会拦截后台启动 HUD。");
+        bootNote.setTextColor(0xFF7E94A8);
+        bootNote.setTextSize(12f);
+        bootNote.setPadding(0, 0, 0, dp(6));
+        box.addView(bootNote);
+
+        Button overlay = new Button(this);
+        overlay.setText("授予后台弹出/悬浮窗权限");
+        overlay.setTextColor(0xFFECF6FF);
+        overlay.setTextSize(14f);
+        overlay.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                try {
+                    startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                            Uri.parse("package:" + getPackageName())));
+                } catch (Throwable t) {
+                    Toast.makeText(MainActivity.this,
+                            "请在系统设置里允许显示在其他应用上层", Toast.LENGTH_LONG).show();
+                }
+            }
+        });
+        box.addView(overlay);
+
         box.addView(sourceGroup);
         box.addView(demoSpeed);
         box.addView(btPick);
