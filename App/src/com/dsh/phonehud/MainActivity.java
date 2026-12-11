@@ -393,8 +393,11 @@ public class MainActivity extends Activity implements HudView.Listener {
             disconnectedSince = now;
             return;
         }
-        int delaySec = prefs.getInt("screenOffDelay", 10);
-        if (!screenOffByApp && now - disconnectedSince >= Math.max(1, delaySec) * 1000L) {
+        int delaySec = prefs.getInt("screenOffDelay", 60);
+        if (delaySec < 0) {
+            return;
+        }
+        if (!screenOffByApp && now - disconnectedSince >= delaySec * 1000L) {
             try {
                 if (dpm != null && screenAdmin != null && dpm.isAdminActive(screenAdmin)) {
                     dpm.lockNow();
@@ -807,14 +810,14 @@ public class MainActivity extends Activity implements HudView.Listener {
         delayLabel.setTextSize(14f);
         delayRow.addView(delayLabel);
 
-        final int[] delays = new int[]{5, 10, 30, 60, 120};
+        final int[] delays = new int[]{60, 120, 300, 600, -1};
         Spinner delaySpinner = new Spinner(this);
-        String[] delayTexts = new String[]{"5 秒", "10 秒", "30 秒", "60 秒", "2 分钟"};
+        String[] delayTexts = new String[]{"60 秒", "2 分钟", "5 分钟", "10 分钟", "永不"};
         ArrayAdapter<String> delayAdapter = new ArrayAdapter<>(this,
                 android.R.layout.simple_spinner_dropdown_item, delayTexts);
         delaySpinner.setAdapter(delayAdapter);
-        int savedDelay = prefs.getInt("screenOffDelay", 10);
-        int selected = 1;
+        int savedDelay = prefs.getInt("screenOffDelay", 60);
+        int selected = 0;
         for (int i = 0; i < delays.length; i++) {
             if (delays[i] == savedDelay) {
                 selected = i;

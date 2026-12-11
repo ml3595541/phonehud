@@ -57,7 +57,7 @@ public class HudView extends View {
     private final Path path = new Path();
     private final RectF rect = new RectF();
     private final GestureDetector gestures;
-    private final RectF settingsButton = new RectF(250f, 146f, 382f, 184f);
+    private final RectF settingsButton = new RectF(270f, 146f, 402f, 184f);
 
     public HudView(Context context, HudState state, Listener listener) {
         super(context);
@@ -107,8 +107,12 @@ public class HudView extends View {
             drawLights(canvas);
         } else {
             drawSpeed(canvas);
-            drawNavigation(canvas);
-            drawTraffic(canvas);
+            if (hasLanes()) {
+                drawLaneGuidance(canvas);
+            } else {
+                drawNavigation(canvas);
+                drawTraffic(canvas);
+            }
         }
         drawBrackets(canvas);
         drawVignette(canvas);
@@ -759,6 +763,256 @@ public class HudView extends View {
         float ellipsisWidth = paint.measureText(ellipsis);
         int n = paint.breakText(text, true, Math.max(0f, maxWidth - ellipsisWidth), null);
         return text.substring(0, Math.max(0, n)) + ellipsis;
+    }
+
+    private boolean hasLanes() {
+        return state.navLinked
+                && !state.lanes.isEmpty()
+                && android.os.SystemClock.elapsedRealtime() - state.lastLaneMs < 8000L;
+    }
+
+    private void drawLaneGuidance(Canvas c) {
+        float x0 = 1500f;
+        float x1 = 2352f;
+        float y0 = 250f;
+        float y1 = 680f;
+        rect.set(x0, y0, x1, y1);
+        pFill.setColor(0xE60A1A2A);
+        c.drawRoundRect(rect, 18f, 18f, pFill);
+        pStroke.setColor(0x663AE2FF);
+        pStroke.setStrokeWidth(2f);
+        c.drawRoundRect(rect, 18f, 18f, pStroke);
+
+        setText(pText, 18f, 0xFF3AE2FF, Paint.Align.LEFT);
+        spaced(c, "车道引导", x0 + 16f, y0 + 18f, pText, 2.5f);
+
+        int n = state.lanes.size();
+        float slot = (x1 - x0) / n;
+        long now = android.os.SystemClock.elapsedRealtime();
+        for (int i = 0; i < n; i++) {
+            HudState.Lane lane = state.lanes.get(i);
+            float cx = x0 + slot * (i + 0.5f);
+            if (i > 0) {
+                pStroke.setColor(0x333AE2FF);
+                pStroke.setStrokeWidth(1.5f);
+                c.drawLine(x0 + slot * i, y0 + 60f, x0 + slot * i, y1 - 24f, pStroke);
+            }
+            boolean blink = lane.advised && ((now / 450L) & 1L) == 0L;
+            int color = lane.advised ? (blink ? 0xFFFFFFFF : 0xFF3AE2FF) : 0xFFD8EEF8;
+            float scale = Math.min(1.45f, slot / 140f);
+            drawLaneArrow(c, cx, y0 + 250f, laneKind(lane.icon), color, scale);
+        }
+
+        drawCompactInstruction(c);
+        drawTrafficBarAt(c, 1100f, 2352f, 900f, 940f, 884f);
+    }
+
+    private int laneKind(int icon) {
+        switch (icon) {
+            case 0: case 15: case 30: case 32: case 36: case 39: case 41: case 71:
+                return 0;
+            case 1: case 16: case 31: case 34: case 37: case 43:
+                return 1;
+            case 3: case 18: case 33: case 35: case 38: case 45:
+                return 2;
+            case 2: case 17: case 21: case 22: case 24:
+                return 5;
+            case 4: case 19: case 25: case 26: case 27: case 28: case 29:
+                return 6;
+            case 5: case 8: case 10: case 20: case 40: case 44: case 46: case 48:
+                return 3;
+            case 6: case 9: case 11: case 12: case 13: case 14: case 23: case 42: case 56:
+                return 4;
+            default:
+                return 0;
+        }
+    }
+
+    private void drawLaneArrow(Canvas c, float cx, float cy, int kind, int color,
+                               float scale) {
+        pStroke.setColor(color);
+        pStroke.setStrokeWidth(10f * scale);
+        pStroke.setStrokeCap(Paint.Cap.ROUND);
+        pStroke.setStrokeJoin(Paint.Join.ROUND);
+        pFill.setColor(color);
+        if (kind == 1) {
+            path.reset();
+            path.moveTo(cx + 12f * scale, cy + 52f * scale);
+            path.lineTo(cx + 12f * scale, cy - 10f * scale);
+            path.lineTo(cx - 30f * scale, cy - 10f * scale);
+            c.drawPath(path, pStroke);
+            path.reset();
+            path.moveTo(cx - 54f * scale, cy - 10f * scale);
+            path.lineTo(cx - 28f * scale, cy - 30f * scale);
+            path.lineTo(cx - 28f * scale, cy + 10f * scale);
+            path.close();
+            c.drawPath(path, pFill);
+        } else if (kind == 2) {
+            path.reset();
+            path.moveTo(cx - 12f * scale, cy + 52f * scale);
+            path.lineTo(cx - 12f * scale, cy - 10f * scale);
+            path.lineTo(cx + 30f * scale, cy - 10f * scale);
+            c.drawPath(path, pStroke);
+            path.reset();
+            path.moveTo(cx + 54f * scale, cy - 10f * scale);
+            path.lineTo(cx + 28f * scale, cy - 30f * scale);
+            path.lineTo(cx + 28f * scale, cy + 10f * scale);
+            path.close();
+            c.drawPath(path, pFill);
+        } else if (kind == 3 || kind == 4) {
+            float dir = kind == 3 ? -1f : 1f;
+            path.reset();
+            path.moveTo(cx + dir * 12f * scale, cy + 52f * scale);
+            path.lineTo(cx + dir * 12f * scale, cy - 20f * scale);
+            path.quadTo(cx + dir * 12f * scale, cy - 48f * scale,
+                    cx - dir * 18f * scale, cy - 48f * scale);
+            path.lineTo(cx - dir * 18f * scale, cy - 30f * scale);
+            c.drawPath(path, pStroke);
+            path.reset();
+            path.moveTo(cx - dir * 18f * scale, cy - 4f * scale);
+            path.lineTo(cx - dir * 34f * scale, cy - 22f * scale);
+            path.lineTo(cx - dir * 2f * scale, cy - 22f * scale);
+            path.close();
+            c.drawPath(path, pFill);
+        } else if (kind == 5 || kind == 6) {
+            // 直行 + 左/右分支
+            c.drawLine(cx, cy + 52f * scale, cx, cy - 38f * scale, pStroke);
+            path.reset();
+            path.moveTo(cx, cy - 62f * scale);
+            path.lineTo(cx - 14f * scale, cy - 36f * scale);
+            path.lineTo(cx + 14f * scale, cy - 36f * scale);
+            path.close();
+            c.drawPath(path, pFill);
+            float dir = kind == 5 ? -1f : 1f;
+            path.reset();
+            path.moveTo(cx, cy - 4f * scale);
+            path.lineTo(cx + dir * 30f * scale, cy - 4f * scale);
+            c.drawPath(path, pStroke);
+            path.reset();
+            path.moveTo(cx + dir * 46f * scale, cy - 4f * scale);
+            path.lineTo(cx + dir * 26f * scale, cy - 18f * scale);
+            path.lineTo(cx + dir * 26f * scale, cy + 10f * scale);
+            path.close();
+            c.drawPath(path, pFill);
+        } else {
+            c.drawLine(cx, cy + 52f * scale, cx, cy - 30f * scale, pStroke);
+            path.reset();
+            path.moveTo(cx, cy - 58f * scale);
+            path.lineTo(cx - 18f * scale, cy - 28f * scale);
+            path.lineTo(cx + 18f * scale, cy - 28f * scale);
+            path.close();
+            c.drawPath(path, pFill);
+        }
+    }
+
+    private void drawCompactInstruction(Canvas c) {
+        String dist;
+        String unit;
+        if (state.distanceM >= 1000f) {
+            dist = String.format(Locale.US, "%.1f", state.distanceM / 1000f);
+            unit = "km";
+        } else {
+            dist = String.valueOf(Math.round(state.distanceM));
+            unit = "m";
+        }
+        String label = maneuverLabel();
+        String road = state.road == null ? "" : state.road;
+        String next = state.next == null ? "" : state.next;
+
+        float x = 1110f;
+        float y = 786f;
+        setText(pReg, 32f, 0xE6FFFFFF, Paint.Align.LEFT);
+        c.drawText("前方", x, y, pReg);
+        x += pReg.measureText("前方") + 10f;
+        setText(pDigit, 56f, WHITE, Paint.Align.LEFT);
+        c.drawText(dist, x, y, pDigit);
+        x += pDigit.measureText(dist) + 8f;
+        setText(pReg, 30f, 0xE6FFFFFF, Paint.Align.LEFT);
+        c.drawText(unit, x, y, pReg);
+        x += pReg.measureText(unit) + 24f;
+        setText(pDigit, 46f, WHITE, Paint.Align.LEFT);
+        c.drawText(label, x, y, pDigit);
+        x += pDigit.measureText(label) + 18f;
+        setText(pDigit, 46f, CYAN, Paint.Align.LEFT);
+        c.drawText(road, x, y, pDigit);
+        x += pDigit.measureText(road) + 24f;
+        if (!next.isEmpty()) {
+            setText(pReg, 28f, 0xC8FFFFFF, Paint.Align.LEFT);
+            c.drawText(next, x, y, pReg);
+        }
+    }
+
+    private String maneuverLabel() {
+        String m = displayedManeuver();
+        if ("left".equals(m)) return "左转";
+        if ("right".equals(m)) return "右转";
+        if ("exit_left".equals(m)) return "出口";
+        if ("exit_right".equals(m)) return "出口";
+        if ("keep_left".equals(m)) return "靠左";
+        if ("keep_right".equals(m)) return "靠右";
+        if ("uturn".equals(m)) return "掉头";
+        if ("ramp_in".equals(m)) return "进入匝道";
+        return "直行";
+    }
+
+    private void drawTrafficBarAt(Canvas c, float x0, float x1, float y0, float y1,
+                                  float labelY) {
+        float[] traffic = state.trafficKm;
+        if (traffic == null || traffic.length < 3) {
+            return;
+        }
+        float total = traffic[0] + traffic[1] + traffic[2];
+        if (total <= 0f) {
+            return;
+        }
+        if (!state.demo) {
+            if (state.lastTmcMs == 0L
+                    || android.os.SystemClock.elapsedRealtime() - state.lastTmcMs > 15000L) {
+                return;
+            }
+        }
+        setText(pReg, 20f, (255 << 24) | 0xFFFFFF, Paint.Align.LEFT);
+        c.drawText("前方路况", x0, labelY, pReg);
+        rect.set(x0, y0, x1, y1);
+        pFill.setColor(0xFF0F151D);
+        c.drawRoundRect(rect, 8f, 8f, pFill);
+
+        List<HudState.TmcSegment> segments = state.tmcSegments;
+        if (segments != null && !segments.isEmpty()) {
+            float totalKm = 0f;
+            for (HudState.TmcSegment segment : segments) {
+                totalKm += segment.km;
+            }
+            if (totalKm <= 0f) {
+                return;
+            }
+            float x = x0;
+            for (int i = 0; i < segments.size(); i++) {
+                HudState.TmcSegment segment = segments.get(i);
+                float right = (i == segments.size() - 1)
+                        ? x1 : x + (x1 - x0) * segment.km / totalKm;
+                pFill.setColor(segment.status == 1 ? GREEN
+                        : (segment.status == 2 ? AMBER : RED));
+                rect.set(x, y0, right, y1);
+                c.drawRoundRect(rect, 4f, 4f, pFill);
+                x = right;
+            }
+            return;
+        }
+
+        int[] colors = new int[]{GREEN, AMBER, RED};
+        float gap = 4f;
+        float usable = (x1 - x0) - gap * 2f;
+        float x = x0;
+        for (int i = 0; i < 3; i++) {
+            float width = usable * traffic[i] / total;
+            if (width > 1f) {
+                pFill.setColor(colors[i]);
+                rect.set(x, y0, x + width, y1);
+                c.drawRoundRect(rect, 6f, 6f, pFill);
+                x += width + gap;
+            }
+        }
     }
 
     private void drawTraffic(Canvas c) {

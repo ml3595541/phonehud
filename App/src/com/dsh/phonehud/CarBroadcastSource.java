@@ -143,6 +143,10 @@ public class CarBroadcastSource {
                 BridgeFrameParser.parseTmcFromIntent(intent, state);
                 return;
             }
+            if (type == 13012) {
+                BridgeFrameParser.parseLanesFromIntent(intent, state);
+                return;
+            }
             if (type != 10001) {
                 if (type == 13011 || type == 13012 || type == 60073) {
                     Log.d(TAG, "extra frame type=" + type);

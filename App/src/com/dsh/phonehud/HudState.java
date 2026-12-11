@@ -26,6 +26,22 @@ public class HudState {
     public float[] trafficKm = new float[]{3.1f, 1.4f, 0.7f};
     public long lastTmcMs = 0L;
 
+    /** 13012 车道引导 */
+    public static class Lane {
+        public final int icon;
+        public final boolean advised;
+
+        public Lane(int icon, boolean advised) {
+            this.icon = icon;
+            this.advised = advised;
+        }
+    }
+
+    public final java.util.List<Lane> lanes = new java.util.ArrayList<>();
+    public long lastLaneMs = 0L;
+    public int laneFrames = 0;
+    public String lastLaneData = "";
+
     /** 13011 前方有序分段：status 1绿 2黄 3/4红；km 为段长 */
     public static class TmcSegment {
         public final int status;

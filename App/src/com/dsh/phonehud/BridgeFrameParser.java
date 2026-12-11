@@ -32,6 +32,10 @@ final class BridgeFrameParser {
                 parseTmc(ex.optString("EXTRA_TMC_SEGMENT"), state);
                 return false;
             }
+            if (key == 13012) {
+                parseLanes(ex.optString("EXTRA_DRIVE_WAY"), state);
+                return false;
+            }
             if (key != 10001) {
                 return false;
             }
@@ -107,6 +111,55 @@ final class BridgeFrameParser {
         } catch (Throwable t) {
             Log.w(TAG, "bad frame: " + t.getClass().getSimpleName());
             return false;
+        }
+    }
+
+    static void parseLanesFromIntent(android.content.Intent intent, HudState state) {
+        parseLanes(intent.getStringExtra("EXTRA_DRIVE_WAY"), state);
+    }
+
+    /** 13012：车道级引导。 */
+    static void parseLanes(String json, HudState state) {
+        if (json == null || json.trim().isEmpty()) {
+            state.lanes.clear();
+            state.lastLaneMs = 0L;
+            return;
+        }
+        try {
+            state.laneFrames++;
+            if (json.length() > 500) {
+                state.lastLaneData = json.substring(0, 500) + "...";
+            } else {
+                state.lastLaneData = json;
+            }
+            JSONObject root = new JSONObject(json);
+            boolean enabled = root.optBoolean("drive_way_enabled", false);
+            JSONArray info = root.optJSONArray("drive_way_info");
+            if (!enabled || info == null || info.length() == 0) {
+                state.lanes.clear();
+                state.lastLaneMs = 0L;
+                return;
+            }
+            java.util.List<HudState.Lane> lanes = new java.util.ArrayList<>();
+            for (int i = 0; i < info.length(); i++) {
+                JSONObject item = info.optJSONObject(i);
+                if (item == null) {
+                    continue;
+                }
+                int icon = getIntValue(item.opt("drive_way_lane_Back_icon"));
+                boolean advised = item.optBoolean("trafficLaneAdvised", false)
+                        || "true".equalsIgnoreCase(String.valueOf(item.opt("trafficLaneAdvised")))
+                        || "1".equals(String.valueOf(item.opt("trafficLaneAdvised")));
+                lanes.add(new HudState.Lane(icon, advised));
+            }
+            state.lanes.clear();
+            state.lanes.addAll(lanes);
+            state.lastLaneMs = state.lanes.isEmpty() ? 0L
+                    : android.os.SystemClock.elapsedRealtime();
+        } catch (Throwable t) {
+            Log.w(TAG, "lane parse: " + t.getClass().getSimpleName());
+            state.lanes.clear();
+            state.lastLaneMs = 0L;
         }
     }
 
