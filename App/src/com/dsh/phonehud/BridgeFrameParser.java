@@ -240,6 +240,14 @@ final class BridgeFrameParser {
                 + "type=" + type + " dir=" + direction + " sec=" + seconds;
         state.lastLightRaw = raw;
 
+        // 没有灯 / 没有倒计时的黄灯不要画成“黄灯 0”
+        if (type == 0 && seconds <= 0) {
+            return;
+        }
+        if (seconds <= 0 && type != 1 && type != 4) {
+            return;
+        }
+
         // 高德导航：status 1=红 4=绿 其他=黄；dir 1=左 2=右 3=掉头 4=直行
         // 高德巡航 lightsData：status 0=红 1=绿 其他=黄；dir 1=左 2=直 3=右
         int stateCode;

@@ -228,14 +228,19 @@ public class HudView extends View {
         float y0 = 750f;
         float y1 = 768f;
 
+        // 外发光，先把刻度整体提亮
+        rect.set(x0 - 3f, y0 - 4f, x1 + 3f, y1 + 4f);
+        pFill.setColor(0x333AE2FF);
+        c.drawRoundRect(rect, 12f, 12f, pFill);
+
         rect.set(x0, y0, x1, y1);
-        pFill.setColor(0x40122636);
+        pFill.setColor(0x701A3A4A);
         c.drawRoundRect(rect, 9f, 9f, pFill);
 
         float fillX = x0 + (x1 - x0) * Math.min(1f, Math.max(0f, state.speedKmh / 200f));
         if (fillX > x0 + 1f) {
             pFill.setShader(new LinearGradient(x0, y0, fillX, y0,
-                    0xFF0B5A72, 0xFF3AE2FF, Shader.TileMode.CLAMP));
+                    0xFF0FA6C8, 0xFF7AF4FF, Shader.TileMode.CLAMP));
             rect.set(x0, y0, fillX, y1);
             c.drawRoundRect(rect, 9f, 9f, pFill);
             pFill.setShader(null);
@@ -248,21 +253,33 @@ public class HudView extends View {
         c.clipPath(path);
 
         long now = android.os.SystemClock.elapsedRealtime();
-        float phase = (now % 3200L) / 3200f;
+        float phase = (now % 2600L) / 2600f;
         float cx = x0 + phase * (x1 - x0);
-        float half = 110f;
+        float half = 150f;
+
+        // 宽光晕
         pFill.setShader(new LinearGradient(cx - half, y0, cx + half, y0,
-                new int[]{0x003AE2FF, 0x553AE2FF, 0xD9FFFFFF, 0x553AE2FF, 0x003AE2FF},
-                new float[]{0f, 0.32f, 0.5f, 0.68f, 1f}, Shader.TileMode.CLAMP));
+                new int[]{0x003AE2FF, 0x663AE2FF, 0x99FFFFFF, 0x663AE2FF, 0x003AE2FF},
+                new float[]{0f, 0.3f, 0.5f, 0.7f, 1f}, Shader.TileMode.CLAMP));
         rect.set(x0, y0, x1, y1);
+        c.drawRect(rect, pFill);
+
+        // 窄亮芯，视觉更顺滑
+        float core = 52f;
+        pFill.setShader(new LinearGradient(cx - core, y0, cx + core, y0,
+                new int[]{0x00FFFFFF, 0xAAFFFFFF, 0xFFFFFFFF, 0xAAFFFFFF, 0x00FFFFFF},
+                new float[]{0f, 0.3f, 0.5f, 0.7f, 1f}, Shader.TileMode.CLAMP));
         c.drawRect(rect, pFill);
         pFill.setShader(null);
         c.restoreToCount(save);
 
-        pStroke.setColor(0x553AE2FF);
+        pStroke.setColor(0xAA3AE2FF);
         pStroke.setStrokeWidth(1.5f);
         rect.set(x0, y0, x1, y1);
         c.drawRoundRect(rect, 9f, 9f, pStroke);
+
+        // 让流光按屏幕刷新率走，而不是只靠 160ms 的 ticker
+        postInvalidateOnAnimation();
     }
 
     private void drawSpeedCruise(Canvas c) {
