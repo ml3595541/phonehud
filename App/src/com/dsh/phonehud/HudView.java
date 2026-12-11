@@ -1002,8 +1002,8 @@ public class HudView extends View {
     private void drawLaneArrow(Canvas c, float cx, float cy, int kind, int color,
                                float width, float length) {
         float half = length / 2f;
-        float headLen = length * 0.22f;
-        float headHalf = width * 0.72f;
+        float headLen = length * 0.44f;
+        float headHalf = width * 1.44f;
         float stroke = Math.max(20f, width * 0.60f);
         pStroke.setColor(color);
         pStroke.setStrokeWidth(stroke);
@@ -1016,7 +1016,7 @@ public class HudView extends View {
             float shaftX = cx - side * width * 0.55f;
             float topY = cy - length * 0.24f;
             float armX = cx + side * width * 1.15f;
-            headLen = width * 0.82f;
+            headLen = width * 1.64f;
             path.reset();
             path.moveTo(shaftX, cy + half);
             path.lineTo(shaftX, topY);
@@ -1088,8 +1088,8 @@ public class HudView extends View {
         int dim = 0x303AE2FF;
         float half = length / 2f;
         float stroke = Math.max(20f, width * 0.60f);
-        float headLen = width * 0.82f;
-        float headHalf = width * 0.72f;
+        float headLen = width * 1.64f;
+        float headHalf = width * 1.44f;
         float branchY = cy - length * 0.10f;
         float arm = width * 1.15f;
         pStroke.setStrokeWidth(stroke);
