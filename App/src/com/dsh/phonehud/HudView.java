@@ -781,19 +781,11 @@ public class HudView extends View {
     }
 
     private boolean hasLanes() {
-        if (!state.navLinked || state.lanes.isEmpty() || state.lastLaneMs == 0L) {
-            return false;
-        }
-        long age = android.os.SystemClock.elapsedRealtime() - state.lastLaneMs;
-        if (age > 15000L) {
-            return false;
-        }
-        // 已经进入下一段路（距离明显变大）时，车道数据已过期。
-        if (state.laneAnchorDistance > 0f
-                && state.distanceM > state.laneAnchorDistance + 120f) {
-            return false;
-        }
-        return true;
+        // 高德车道条本身没有超时：只在 drive_way_enabled=false / 车道清空时退出。
+        // 堵车时即使长时间停在路口，也保持车道引导。
+        return state.navLinked
+                && !state.lanes.isEmpty()
+                && state.lastLaneMs != 0L;
     }
 
     private void updateLaneSnapshot(boolean target) {
