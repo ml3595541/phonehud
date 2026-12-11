@@ -841,17 +841,9 @@ public class HudView extends View {
             int[] directions = laneDirections(lane.icon);
             boolean[] active = laneActive(lane.icon, directions.length);
             int count = directions.length;
-            float laneWidth = arrowWidth * (count >= 3 ? 0.50f : (count == 2 ? 0.64f : 1f));
-            for (int d = 0; d < count; d++) {
-                float offset;
-                if (count == 1) {
-                    offset = 0f;
-                } else if (count == 2) {
-                    offset = (d == 0 ? -1f : 1f) * spacing * 0.22f;
-                } else {
-                    offset = (d - 1) * spacing * 0.28f;
-                }
-                boolean enabled = lane.enabled && active[d];
+            float laneWidth = arrowWidth * 0.95f;
+            if (count == 1) {
+                boolean enabled = lane.enabled && active[0];
                 int color;
                 if (!enabled) {
                     color = 0x303AE2FF;
@@ -868,8 +860,26 @@ public class HudView extends View {
                     pStroke.clearShadowLayer();
                     pFill.clearShadowLayer();
                 }
-                drawLaneArrow(c, cx + offset, 452f, directions[d], color,
-                        laneWidth, arrowLength);
+                drawLaneArrow(c, cx, 452f, directions[0], color, laneWidth, arrowLength);
+            } else {
+                int color;
+                if (!lane.enabled) {
+                    color = 0x303AE2FF;
+                } else if (anyAdvised && !lane.advised) {
+                    color = 0x993AE2FF;
+                } else {
+                    color = 0xFF3AE2FF;
+                }
+                boolean glow = lane.enabled && lane.advised;
+                if (glow) {
+                    pStroke.setShadowLayer(24f, 0f, 0f, 0xAA3AE2FF);
+                    pFill.setShadowLayer(24f, 0f, 0f, 0xAA3AE2FF);
+                } else {
+                    pStroke.clearShadowLayer();
+                    pFill.clearShadowLayer();
+                }
+                drawCombinedLaneArrow(c, cx, 452f, directions, active,
+                        color, laneWidth, arrowLength);
             }
         }
         pStroke.clearShadowLayer();
@@ -1037,6 +1047,107 @@ public class HudView extends View {
             path.moveTo(cx, cy - half);
             path.lineTo(cx - headHalf, cy - half + headLen);
             path.lineTo(cx + headHalf, cy - half + headLen);
+            path.close();
+            c.drawPath(path, pFill);
+        }
+    }
+
+    private void drawCombinedLaneArrow(Canvas c, float cx, float cy, int[] dirs,
+                                        boolean[] active, int color, float width,
+                                        float length) {
+        boolean hasStraight = false;
+        boolean hasLeft = false;
+        boolean hasRight = false;
+        boolean hasUturnLeft = false;
+        boolean hasUturnRight = false;
+        for (int dir : dirs) {
+            if (dir == 0) hasStraight = true;
+            if (dir == 1) hasLeft = true;
+            if (dir == 2) hasRight = true;
+            if (dir == 3) hasUturnLeft = true;
+            if (dir == 4) hasUturnRight = true;
+        }
+        int dim = 0x303AE2FF;
+        float half = length / 2f;
+        float stroke = Math.max(11f, width * 0.30f);
+        float headLen = width * 0.82f;
+        float headHalf = width * 0.72f;
+        float branchY = cy - length * 0.10f;
+        float arm = width * 1.15f;
+        pStroke.setStrokeWidth(stroke);
+        pStroke.setStrokeCap(Paint.Cap.ROUND);
+        pStroke.setStrokeJoin(Paint.Join.ROUND);
+        pFill.setColor(color);
+
+        int straightColor = color;
+        if (hasStraight) {
+            for (int i = 0; i < dirs.length; i++) {
+                if (dirs[i] == 0 && !active[i]) {
+                    straightColor = dim;
+                }
+            }
+            pStroke.setColor(straightColor);
+            c.drawLine(cx, cy + half, cx, cy - half + headLen, pStroke);
+            pFill.setColor(straightColor);
+            path.reset();
+            path.moveTo(cx, cy - half);
+            path.lineTo(cx - headHalf, cy - half + headLen);
+            path.lineTo(cx + headHalf, cy - half + headLen);
+            path.close();
+            c.drawPath(path, pFill);
+        } else {
+            pStroke.setColor(color);
+            c.drawLine(cx, cy + half, cx, branchY, pStroke);
+        }
+
+        if (hasLeft) {
+            int branchColor = color;
+            for (int i = 0; i < dirs.length; i++) {
+                if (dirs[i] == 1 && !active[i]) branchColor = dim;
+            }
+            pStroke.setColor(branchColor);
+            c.drawLine(cx, branchY, cx - arm, branchY, pStroke);
+            pFill.setColor(branchColor);
+            path.reset();
+            path.moveTo(cx - arm - headLen, branchY);
+            path.lineTo(cx - arm, branchY - headHalf);
+            path.lineTo(cx - arm, branchY + headHalf);
+            path.close();
+            c.drawPath(path, pFill);
+        }
+        if (hasRight) {
+            int branchColor = color;
+            for (int i = 0; i < dirs.length; i++) {
+                if (dirs[i] == 2 && !active[i]) branchColor = dim;
+            }
+            pStroke.setColor(branchColor);
+            c.drawLine(cx, branchY, cx + arm, branchY, pStroke);
+            pFill.setColor(branchColor);
+            path.reset();
+            path.moveTo(cx + arm + headLen, branchY);
+            path.lineTo(cx + arm, branchY - headHalf);
+            path.lineTo(cx + arm, branchY + headHalf);
+            path.close();
+            c.drawPath(path, pFill);
+        }
+        if (hasUturnLeft || hasUturnRight) {
+            float side = hasUturnLeft ? -1f : 1f;
+            int branchColor = color;
+            for (int i = 0; i < dirs.length; i++) {
+                if ((dirs[i] == 3 || dirs[i] == 4) && !active[i]) branchColor = dim;
+            }
+            pStroke.setColor(branchColor);
+            float hookX = cx + side * arm;
+            path.reset();
+            path.moveTo(cx, branchY);
+            path.lineTo(hookX, branchY);
+            path.lineTo(hookX, branchY + length * 0.20f);
+            c.drawPath(path, pStroke);
+            pFill.setColor(branchColor);
+            path.reset();
+            path.moveTo(hookX, branchY + length * 0.20f + headLen);
+            path.lineTo(hookX - headHalf, branchY + length * 0.20f);
+            path.lineTo(hookX + headHalf, branchY + length * 0.20f);
             path.close();
             c.drawPath(path, pFill);
         }
