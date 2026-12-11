@@ -842,11 +842,29 @@ public class HudView extends View {
                 break;
             }
         }
+        int targetKind = maneuverLaneKind();
+        boolean fallbackMatch = false;
+        if (!anyAdvised) {
+            for (HudState.Lane lane : lanes) {
+                if (laneMatches(laneKind(lane.icon), targetKind)) {
+                    fallbackMatch = true;
+                    break;
+                }
+            }
+        }
         for (int i = 0; i < n; i++) {
             HudState.Lane lane = lanes.get(i);
             float cx = center + (i - (n - 1) / 2f) * spacing;
-            boolean bright = !anyAdvised || lane.advised;
-            int color = bright ? 0xFF3AE2FF : 0x553AE2FF;
+            int kind = laneKind(lane.icon);
+            boolean bright;
+            if (anyAdvised) {
+                bright = lane.advised;
+            } else if (fallbackMatch) {
+                bright = laneMatches(kind, targetKind);
+            } else {
+                bright = true;
+            }
+            int color = bright ? 0xFF3AE2FF : 0x403AE2FF;
             if (bright) {
                 pStroke.setShadowLayer(24f, 0f, 0f, 0xAA3AE2FF);
                 pFill.setShadowLayer(24f, 0f, 0f, 0xAA3AE2FF);
@@ -854,12 +872,42 @@ public class HudView extends View {
                 pStroke.clearShadowLayer();
                 pFill.clearShadowLayer();
             }
-            drawLaneArrow(c, cx, 470f, laneKind(lane.icon), color, scale);
+            drawLaneArrow(c, cx, 470f, kind, color, scale);
         }
         pStroke.clearShadowLayer();
         pFill.clearShadowLayer();
         drawCompactInstruction(c);
         drawTrafficBarAt(c, 1100f, 2352f, 900f, 940f, 884f);
+    }
+
+    private int maneuverLaneKind() {
+        String m = displayedManeuver();
+        if ("left".equals(m) || "keep_left".equals(m) || "exit_left".equals(m)) {
+            return 1;
+        }
+        if ("right".equals(m) || "keep_right".equals(m) || "exit_right".equals(m)) {
+            return 2;
+        }
+        if ("uturn".equals(m)) {
+            return 3;
+        }
+        return 0;
+    }
+
+    private boolean laneMatches(int kind, int target) {
+        if (target == 0) {
+            return kind == 0 || kind == 5 || kind == 6;
+        }
+        if (target == 1) {
+            return kind == 1 || kind == 5;
+        }
+        if (target == 2) {
+            return kind == 2 || kind == 6;
+        }
+        if (target == 3) {
+            return kind == 3 || kind == 4;
+        }
+        return false;
     }
 
     private int laneKind(int icon) {
@@ -915,38 +963,45 @@ public class HudView extends View {
             path.close();
             c.drawPath(path, pFill);
         } else if (kind == 3 || kind == 4) {
-            float dir = kind == 3 ? -1f : 1f;
+            // 掉头：左/右 U 形，箭头朝下
+            float side = kind == 3 ? -1f : 1f;
+            float baseX = cx - side * 30f * scale;
             path.reset();
-            path.moveTo(cx + dir * 12f * scale, cy + 52f * scale);
-            path.lineTo(cx + dir * 12f * scale, cy - 20f * scale);
-            path.quadTo(cx + dir * 12f * scale, cy - 48f * scale,
-                    cx - dir * 18f * scale, cy - 48f * scale);
-            path.lineTo(cx - dir * 18f * scale, cy - 30f * scale);
+            path.moveTo(baseX, cy + 54f * scale);
+            path.lineTo(baseX, cy - 18f * scale);
+            path.quadTo(baseX, cy - 50f * scale,
+                    cx, cy - 50f * scale);
+            path.quadTo(baseX + side * 65f * scale, cy - 50f * scale,
+                    baseX + side * 65f * scale, cy - 18f * scale);
+            path.lineTo(baseX + side * 65f * scale, cy - 2f * scale);
             c.drawPath(path, pStroke);
+            float tipX = baseX + side * 65f * scale;
             path.reset();
-            path.moveTo(cx - dir * 18f * scale, cy - 4f * scale);
-            path.lineTo(cx - dir * 34f * scale, cy - 22f * scale);
-            path.lineTo(cx - dir * 2f * scale, cy - 22f * scale);
+            path.moveTo(tipX, cy + 28f * scale);
+            path.lineTo(tipX - 17f * scale, cy - 2f * scale);
+            path.lineTo(tipX + 17f * scale, cy - 2f * scale);
             path.close();
             c.drawPath(path, pFill);
         } else if (kind == 5 || kind == 6) {
             // 直行 + 左/右分支
-            c.drawLine(cx, cy + 52f * scale, cx, cy - 38f * scale, pStroke);
+            float side = kind == 5 ? -1f : 1f;
+            float sx = cx - side * 18f * scale;
+            c.drawLine(sx, cy + 54f * scale, sx, cy - 34f * scale, pStroke);
             path.reset();
-            path.moveTo(cx, cy - 62f * scale);
-            path.lineTo(cx - 14f * scale, cy - 36f * scale);
-            path.lineTo(cx + 14f * scale, cy - 36f * scale);
+            path.moveTo(sx, cy - 58f * scale);
+            path.lineTo(sx - 15f * scale, cy - 32f * scale);
+            path.lineTo(sx + 15f * scale, cy - 32f * scale);
             path.close();
             c.drawPath(path, pFill);
-            float dir = kind == 5 ? -1f : 1f;
+
             path.reset();
-            path.moveTo(cx, cy - 4f * scale);
-            path.lineTo(cx + dir * 30f * scale, cy - 4f * scale);
+            path.moveTo(sx, cy + 8f * scale);
+            path.lineTo(cx + side * 38f * scale, cy + 8f * scale);
             c.drawPath(path, pStroke);
             path.reset();
-            path.moveTo(cx + dir * 46f * scale, cy - 4f * scale);
-            path.lineTo(cx + dir * 26f * scale, cy - 18f * scale);
-            path.lineTo(cx + dir * 26f * scale, cy + 10f * scale);
+            path.moveTo(cx + side * 56f * scale, cy + 8f * scale);
+            path.lineTo(cx + side * 32f * scale, cy - 8f * scale);
+            path.lineTo(cx + side * 32f * scale, cy + 24f * scale);
             path.close();
             c.drawPath(path, pFill);
         } else {

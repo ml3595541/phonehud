@@ -874,6 +874,17 @@ public class MainActivity extends Activity implements HudView.Listener {
         box.addView(next);
         box.addView(note);
 
+        String laneData = state.lastLaneData == null ? "" : state.lastLaneData;
+        if (laneData.length() > 180) {
+            laneData = laneData.substring(0, 180) + "...";
+        }
+        TextView laneNote = new TextView(this);
+        laneNote.setText("LANE_N=" + state.laneFrames + "\nLANE_DATA=" + laneData);
+        laneNote.setTextColor(0xFF6E8496);
+        laneNote.setTextSize(11f);
+        laneNote.setPadding(0, dp(8), 0, 0);
+        box.addView(laneNote);
+
         AlertDialog dialog = new AlertDialog.Builder(this,
                 android.R.style.Theme_Material_NoActionBar_Fullscreen)
                 .setView(scroll)
