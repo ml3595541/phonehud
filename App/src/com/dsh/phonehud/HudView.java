@@ -891,7 +891,7 @@ public class HudView extends View {
         pStroke.clearShadowLayer();
         pFill.clearShadowLayer();
         drawCompactInstruction(c);
-        drawTrafficBarAt(c, 1100f, 2352f, 966f, 1006f, 950f);
+        drawTrafficBarAt(c, 1100f, 2352f, 900f, 940f, 884f);
     }
 
     private int maneuverLaneKind() {
@@ -1090,8 +1090,8 @@ public class HudView extends View {
         float stroke = Math.max(20f, width * 0.60f);
         float headLen = width * 1.64f;
         float headHalf = width * 1.44f;
-        float branchY = cy + length * 0.02f;
-        float arm = width * 2.20f;
+        float branchY = cy - length * 0.10f;
+        float arm = width * 1.15f;
         pStroke.setStrokeWidth(stroke);
         pStroke.setStrokeCap(Paint.Cap.ROUND);
         pStroke.setStrokeJoin(Paint.Join.ROUND);
@@ -1159,13 +1159,13 @@ public class HudView extends View {
             path.reset();
             path.moveTo(cx, branchY);
             path.lineTo(hookX, branchY);
-            path.lineTo(hookX, branchY + length * 0.12f);
+            path.lineTo(hookX, branchY + length * 0.20f);
             c.drawPath(path, pStroke);
             pFill.setColor(branchColor);
             path.reset();
             path.moveTo(hookX, branchY + length * 0.20f + headLen);
-            path.lineTo(hookX - headHalf, branchY + length * 0.12f);
-            path.lineTo(hookX + headHalf, branchY + length * 0.12f);
+            path.lineTo(hookX - headHalf, branchY + length * 0.20f);
+            path.lineTo(hookX + headHalf, branchY + length * 0.20f);
             path.close();
             c.drawPath(path, pFill);
         }
@@ -1186,7 +1186,7 @@ public class HudView extends View {
         String next = state.next == null ? "" : state.next;
 
         float x = 1110f;
-        float y = 850f;
+        float y = 786f;
         float size = 48f;
         setText(pDigit, size, WHITE, Paint.Align.LEFT);
         float total = pDigit.measureText("前方 " + dist + " " + unit + "  "
