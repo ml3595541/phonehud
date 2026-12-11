@@ -822,19 +822,12 @@ public class HudView extends View {
             return;
         }
         int n = lanes.size();
-        float center = 1727f;
-        float scale;
-        if (n <= 4) {
-            scale = 1.8f;
-        } else {
-            scale = Math.min(1.45f, (2352f - 1102f) / (n * 150f));
-        }
-        float spacing;
-        if (n <= 4) {
-            spacing = 290f;
-        } else {
-            spacing = Math.min(250f, (2352f - 1102f - 160f) / Math.max(1, n - 1));
-        }
+        float x0 = 1102f;
+        float x1 = 2352f;
+        float spacing = (x1 - x0) / n;
+        float arrowLength = n <= 5 ? 410f : (n == 6 ? 370f : 340f);
+        float arrowWidth = Math.max(42f, Math.min(96f, spacing * 0.38f));
+        float center = (x0 + x1) / 2f;
         boolean anyAdvised = false;
         for (HudState.Lane lane : lanes) {
             if (lane.advised) {
@@ -848,15 +841,15 @@ public class HudView extends View {
             int[] directions = laneDirections(lane.icon);
             boolean[] active = laneActive(lane.icon, directions.length);
             int count = directions.length;
-            float arrowScale = scale * (count >= 3 ? 0.55f : (count == 2 ? 0.68f : 1f));
+            float laneWidth = arrowWidth * (count >= 3 ? 0.50f : (count == 2 ? 0.64f : 1f));
             for (int d = 0; d < count; d++) {
                 float offset;
                 if (count == 1) {
                     offset = 0f;
                 } else if (count == 2) {
-                    offset = (d == 0 ? -1f : 1f) * spacing * 0.17f;
+                    offset = (d == 0 ? -1f : 1f) * spacing * 0.22f;
                 } else {
-                    offset = (d - 1) * spacing * 0.22f;
+                    offset = (d - 1) * spacing * 0.28f;
                 }
                 boolean enabled = lane.enabled && active[d];
                 int color;
@@ -875,7 +868,8 @@ public class HudView extends View {
                     pStroke.clearShadowLayer();
                     pFill.clearShadowLayer();
                 }
-                drawLaneArrow(c, cx + offset, 470f, directions[d], color, arrowScale);
+                drawLaneArrow(c, cx + offset, 470f, directions[d], color,
+                        laneWidth, arrowLength);
             }
         }
         pStroke.clearShadowLayer();
@@ -990,84 +984,58 @@ public class HudView extends View {
     }
 
     private void drawLaneArrow(Canvas c, float cx, float cy, int kind, int color,
-                               float scale) {
+                               float width, float length) {
+        float half = length / 2f;
+        float headLen = length * 0.22f;
+        float headHalf = width * 0.72f;
+        float stroke = Math.max(11f, width * 0.30f);
         pStroke.setColor(color);
-        pStroke.setStrokeWidth(10f * scale);
+        pStroke.setStrokeWidth(stroke);
         pStroke.setStrokeCap(Paint.Cap.ROUND);
         pStroke.setStrokeJoin(Paint.Join.ROUND);
         pFill.setColor(color);
-        if (kind == 1) {
+
+        if (kind == 1 || kind == 2) {
+            float side = kind == 1 ? -1f : 1f;
+            float shaftX = cx - side * width * 0.55f;
+            float topY = cy - length * 0.24f;
+            float armX = cx + side * length * 0.24f;
             path.reset();
-            path.moveTo(cx + 12f * scale, cy + 52f * scale);
-            path.lineTo(cx + 12f * scale, cy - 10f * scale);
-            path.lineTo(cx - 30f * scale, cy - 10f * scale);
+            path.moveTo(shaftX, cy + half);
+            path.lineTo(shaftX, topY);
+            path.lineTo(armX, topY);
             c.drawPath(path, pStroke);
             path.reset();
-            path.moveTo(cx - 54f * scale, cy - 10f * scale);
-            path.lineTo(cx - 28f * scale, cy - 30f * scale);
-            path.lineTo(cx - 28f * scale, cy + 10f * scale);
-            path.close();
-            c.drawPath(path, pFill);
-        } else if (kind == 2) {
-            path.reset();
-            path.moveTo(cx - 12f * scale, cy + 52f * scale);
-            path.lineTo(cx - 12f * scale, cy - 10f * scale);
-            path.lineTo(cx + 30f * scale, cy - 10f * scale);
-            c.drawPath(path, pStroke);
-            path.reset();
-            path.moveTo(cx + 54f * scale, cy - 10f * scale);
-            path.lineTo(cx + 28f * scale, cy - 30f * scale);
-            path.lineTo(cx + 28f * scale, cy + 10f * scale);
+            path.moveTo(armX + side * headLen, topY);
+            path.lineTo(armX, topY - headHalf);
+            path.lineTo(armX, topY + headHalf);
             path.close();
             c.drawPath(path, pFill);
         } else if (kind == 3 || kind == 4) {
-            // 掉头：左/右 U 形，箭头朝下
             float side = kind == 3 ? -1f : 1f;
-            float baseX = cx - side * 30f * scale;
+            float rightX = cx - side * width * 0.85f;
+            float leftX = cx + side * width * 0.85f;
+            float topY = cy - half * 0.82f;
+            float bottomY = cy + half * 0.72f;
             path.reset();
-            path.moveTo(baseX, cy + 54f * scale);
-            path.lineTo(baseX, cy - 18f * scale);
-            path.quadTo(baseX, cy - 50f * scale,
-                    cx, cy - 50f * scale);
-            path.quadTo(baseX + side * 65f * scale, cy - 50f * scale,
-                    baseX + side * 65f * scale, cy - 18f * scale);
-            path.lineTo(baseX + side * 65f * scale, cy - 2f * scale);
-            c.drawPath(path, pStroke);
-            float tipX = baseX + side * 65f * scale;
-            path.reset();
-            path.moveTo(tipX, cy + 28f * scale);
-            path.lineTo(tipX - 17f * scale, cy - 2f * scale);
-            path.lineTo(tipX + 17f * scale, cy - 2f * scale);
-            path.close();
-            c.drawPath(path, pFill);
-        } else if (kind == 5 || kind == 6) {
-            // 直行 + 左/右分支
-            float side = kind == 5 ? -1f : 1f;
-            float sx = cx - side * 18f * scale;
-            c.drawLine(sx, cy + 54f * scale, sx, cy - 34f * scale, pStroke);
-            path.reset();
-            path.moveTo(sx, cy - 58f * scale);
-            path.lineTo(sx - 15f * scale, cy - 32f * scale);
-            path.lineTo(sx + 15f * scale, cy - 32f * scale);
-            path.close();
-            c.drawPath(path, pFill);
-
-            path.reset();
-            path.moveTo(sx, cy + 8f * scale);
-            path.lineTo(cx + side * 38f * scale, cy + 8f * scale);
+            path.moveTo(rightX, bottomY);
+            path.lineTo(rightX, cy - half * 0.34f);
+            path.quadTo(rightX, topY, cx, topY);
+            path.quadTo(leftX, topY, leftX, cy - half * 0.34f);
+            path.lineTo(leftX, cy + half * 0.12f);
             c.drawPath(path, pStroke);
             path.reset();
-            path.moveTo(cx + side * 56f * scale, cy + 8f * scale);
-            path.lineTo(cx + side * 32f * scale, cy - 8f * scale);
-            path.lineTo(cx + side * 32f * scale, cy + 24f * scale);
+            path.moveTo(leftX, cy + half * 0.12f + headLen);
+            path.lineTo(leftX - headHalf, cy + half * 0.12f);
+            path.lineTo(leftX + headHalf, cy + half * 0.12f);
             path.close();
             c.drawPath(path, pFill);
         } else {
-            c.drawLine(cx, cy + 52f * scale, cx, cy - 30f * scale, pStroke);
+            c.drawLine(cx, cy + half, cx, cy - half + headLen, pStroke);
             path.reset();
-            path.moveTo(cx, cy - 58f * scale);
-            path.lineTo(cx - 18f * scale, cy - 28f * scale);
-            path.lineTo(cx + 18f * scale, cy - 28f * scale);
+            path.moveTo(cx, cy - half);
+            path.lineTo(cx - headHalf, cy - half + headLen);
+            path.lineTo(cx + headHalf, cy - half + headLen);
             path.close();
             c.drawPath(path, pFill);
         }
