@@ -841,8 +841,8 @@ public class HudView extends View {
         for (int i = 0; i < n; i++) {
             HudState.Lane lane = lanes.get(i);
             float cx = center + (i - (n - 1) / 2f) * spacing;
-            if (lane.icon == 89) {
-                drawUnlinedLane(c, cx, 452f, arrowLength, arrowWidth);
+            if (isSpecialLane(lane.icon)) {
+                drawSpecialLane(c, cx, 452f, arrowLength, arrowWidth, lane.icon);
                 continue;
             }
             int[] directions = laneDirections(lane.icon);
@@ -1060,7 +1060,20 @@ public class HudView extends View {
         }
     }
 
-    private void drawUnlinedLane(Canvas c, float cx, float cy, float length, float width) {
+    private boolean isSpecialLane(int icon) {
+        return icon == 62 || icon == 71 || icon == 85 || icon == 88 || icon == 89;
+    }
+
+    private String specialLaneLabel(int icon) {
+        if (icon == 62) return "可变";
+        if (icon == 71) return "ETC";
+        if (icon == 85) return "潮汐";
+        if (icon == 88) return "专用";
+        return "未划线";
+    }
+
+    private void drawSpecialLane(Canvas c, float cx, float cy, float length, float width,
+                                 int icon) {
         float half = length / 2f;
         pStroke.setColor(0x553AE2FF);
         pStroke.setStrokeWidth(3f);
@@ -1070,8 +1083,15 @@ public class HudView extends View {
         c.drawLine(cx - side, cy - half, cx - side, cy + half, pStroke);
         c.drawLine(cx + side, cy - half, cx + side, cy + half, pStroke);
         pStroke.setPathEffect(null);
-        setText(pReg, Math.min(26f, width * 0.50f), 0xCC3AE2FF, Paint.Align.CENTER);
-        c.drawText("未划线", cx, cy + 8f, pReg);
+
+        String label = specialLaneLabel(icon);
+        float size = Math.min(30f, width * 0.42f);
+        setText(pReg, size, 0xCC3AE2FF, Paint.Align.CENTER);
+        float step = size * 1.16f;
+        float startY = cy - (label.length() - 1) * step / 2f + size * 0.35f;
+        for (int i = 0; i < label.length(); i++) {
+            c.drawText(String.valueOf(label.charAt(i)), cx, startY + i * step, pReg);
+        }
     }
 
     private void drawCombinedLaneArrow(Canvas c, float cx, float cy, int[] dirs,
