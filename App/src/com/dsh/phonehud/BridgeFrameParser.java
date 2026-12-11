@@ -155,7 +155,7 @@ final class BridgeFrameParser {
                 boolean advised = item.optBoolean("trafficLaneAdvised", false)
                         || "true".equalsIgnoreCase(String.valueOf(item.opt("trafficLaneAdvised")))
                         || "1".equals(String.valueOf(item.opt("trafficLaneAdvised")));
-                lanes.add(new HudState.Lane(icon, advised, icon >= 15));
+                lanes.add(new HudState.Lane(icon, advised, icon >= 15 && icon != 89));
             }
             boolean wasEmpty = state.lanes.isEmpty();
             state.lanes.clear();

@@ -840,6 +840,10 @@ public class HudView extends View {
         for (int i = 0; i < n; i++) {
             HudState.Lane lane = lanes.get(i);
             float cx = center + (i - (n - 1) / 2f) * spacing;
+            if (lane.icon == 89) {
+                drawUnlinedLane(c, cx, 452f, arrowLength, arrowWidth);
+                continue;
+            }
             int[] directions = laneDirections(lane.icon);
             boolean[] active = laneActive(lane.icon, directions.length);
             int count = directions.length;
@@ -1052,6 +1056,18 @@ public class HudView extends View {
             path.close();
             c.drawPath(path, pFill);
         }
+    }
+
+    private void drawUnlinedLane(Canvas c, float cx, float cy, float length, float width) {
+        float half = length / 2f;
+        pStroke.setColor(0x553AE2FF);
+        pStroke.setStrokeWidth(3f);
+        pStroke.setPathEffect(new android.graphics.DashPathEffect(
+                new float[]{14f, 12f}, 0f));
+        float side = width * 0.75f;
+        c.drawLine(cx - side, cy - half, cx - side, cy + half, pStroke);
+        c.drawLine(cx + side, cy - half, cx + side, cy + half, pStroke);
+        pStroke.setPathEffect(null);
     }
 
     private void drawCombinedLaneArrow(Canvas c, float cx, float cy, int[] dirs,
