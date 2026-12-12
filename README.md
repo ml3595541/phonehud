@@ -177,7 +177,7 @@ Release 里附带最新魔改包：
 - [PhoneHUD-3.0.0.apk](https://github.com/ml3595541/phonehud/releases/download/v3.0.0/PhoneHUD-3.0.0.apk) → 手机
 - [CarBridge-3.0.0.apk](https://github.com/ml3595541/phonehud/releases/download/v3.0.0/CarBridge-3.0.0.apk) → 车机
 - [正式版打包下载](https://github.com/ml3595541/phonehud/releases/download/v3.0.0/PhoneHUD-3.0.0-official.zip)（两个 APK + 使用说明）
-- [高德车机版9.5红绿灯巡航v3版](https://github.com/ml3595541/phonehud/releases/download/v3.0.0/高德车机版9.5红绿灯巡航v3版.apk)（巡航红绿灯多方向，需卸载原猴哥包）
+- [高德车机版9.5红绿灯巡航v3版](https://github.com/ml3595541/phonehud/releases/download/v3.0.0/Amap-9.5-CruiseLights-v3.apk)（巡航红绿灯多方向，需卸载原猴哥包）
 
 或：
 
