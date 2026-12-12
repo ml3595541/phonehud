@@ -278,6 +278,29 @@ public class BridgeService extends Service {
         try {
             JSONObject root = new JSONObject(line);
             String type = root.optString("type", "");
+            if ("interval_camera".equals(type)) {
+                Intent interval = new Intent(ACTION);
+                interval.putExtra("KEY_TYPE", 12110);
+                interval.putExtra("NAV_VENDOR", "houge");
+                interval.putExtra("EXTRA_STATE", root.optInt("state", 0));
+                interval.putExtra("AVERAGE_SPEED", root.optInt("averageSpeed", 0));
+                interval.putExtra("LIMITED_SPEED", root.optInt("limitSpeed", 0));
+                interval.putExtra("CAMERA_TYPE", root.optInt("cameraType", 0));
+                interval.putExtra("START_DISTANCE", (float) root.optDouble("startDistance", 0));
+                interval.putExtra("END_DISTANCE", (float) root.optDouble("endDistance", 0));
+                interval.putExtra("INTERVAL_DISTANCE", (float) root.optDouble("intervalDistance", 0));
+                interval.putExtra("START_DISTANCE_TEXT", root.optString("startDistanceText", ""));
+                interval.putExtra("END_DISTANCE_TEXT", root.optString("endDistanceText", ""));
+                interval.putExtra("INTERVAL_DISTANCE_TEXT", root.optString("intervalDistanceText", ""));
+                boolean wifiConnected = wifi != null && wifi.isConnected();
+                if (wifi != null) {
+                    wifi.send(interval);
+                }
+                if (!wifiConnected && server != null) {
+                    server.send(interval);
+                }
+                return;
+            }
             if (!"traffic_light_schedule".equals(type)
                     && !"traffic_light_coords".equals(type)
                     && !"traffic_light_facility".equals(type)

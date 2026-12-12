@@ -309,6 +309,8 @@ public class MainActivity extends Activity implements HudView.Listener {
         }
         if (sourceMode == SRC_HOOK) {
             hookSource.start();
+            // 本机魔改版同时监听普通广播，补 12110 区间测速和 10001 摄像头
+            carSource.start();
         }
         if (sourceMode == SRC_AUTO && btMac != null && !btMac.isEmpty()) {
             startBt();
@@ -1045,6 +1047,7 @@ public class MainActivity extends Activity implements HudView.Listener {
             }
         } else if (sourceMode == SRC_HOOK) {
             state.source = "hook";
+            carSource.start();
             hookSource.start();
         } else if (sourceMode == SRC_DEMO) {
             state.source = "demo";

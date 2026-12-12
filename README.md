@@ -1,8 +1,8 @@
 # PhoneHUD：闲置手机变身车载 HUD
 
-> 2.8.0 正式版 · 把吃灰的 Android 手机变成一块车载抬头显示：车速、导航、红绿灯读秒、前方路况，一屏显示。
+> 3.0.0 正式版 · 把吃灰的 Android 手机变成一块车载抬头显示：车速、导航、红绿灯读秒、前方路况，一屏显示。
 
-[![Release](https://img.shields.io/badge/release-2.8.0-3AE2FF)](https://github.com/ml3595541/phonehud/releases/tag/v2.8.0)
+[![Release](https://img.shields.io/badge/release-3.0.0-3AE2FF)](https://github.com/ml3595541/phonehud/releases/tag/v3.0.0)
 [![Android](https://img.shields.io/badge/Android-7.0%2B-3DDC84)](https://developer.android.com/)
 [![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
@@ -10,16 +10,16 @@
 
 完整更新记录：[CHANGELOG.md](CHANGELOG.md)
 
-## 本次 2.8.0 更新
+## 本次 3.0.0 更新
 
-- 跟随高德昼夜模式：`10019` 的 `37` 白天 / `38` 夜间；
-- 夜间 HUD 自动叠加 40% 黑色遮罩，降低刺眼亮度；
+- 本机猴哥魔改模式同时监听标准广播，补齐 `12110` 区间测速和 `10001` 摄像头；
+- 魔改包新增 `interval_camera` TCP 镜像；
+- 车道导航无红绿灯时，右侧信息块左移、下移、放大，底部与“用时”对齐；
+- 昼夜模式：`10019` 的 `37` 白天 / `38` 夜间，夜间自动压暗；
 - 白色文字全部改为纯白；
 - 巡航红绿灯最多显示 5 个方向，黄灯显示“注意”；
-- 巡航道路名动态显示，无灯时放大，有灯时缩小避让；
-- 手机端支持直连本机猴哥魔改高德 `45231`；
-- 车机端支持选择高德原版 / 猴哥魔改数据源；
-- 单车道不切车道导航，设置按钮文字居中。
+- 巡航道路名动态显示，长路名靠右避让；
+- 设置按钮文字居中，单车道不切车道导航。
 
 PhoneHUD 由两个 App 组成：
 
@@ -154,14 +154,16 @@ WiFi 采用 `gps流转/LaneNav` 的结构：
 
 ## 配套猴哥魔改高德
 
-巡航红绿灯需要支持 `CameraLightInfoWrapper` 的高德包。Release 里附带：
+Release 里附带最新魔改包：
 
-- `Amap-9.5-Houge-CruiseLights-Patched.apk`
+- `Amap-9.5-Houge-IntervalMirror.apk`
 
 说明：
 
-- 基于猴哥 9.5 魔改包，补了 `CameraLightInfoWrapper` 的 `lightsData` 广播；
-- 修正了 `a=waitNum / b=dir / c=status / d=countdown` 字段映射；
+- 基于猴哥 9.5 魔改包；
+- 补了 `CameraLightInfoWrapper` 的 `lightsData` 广播；
+- 修正 `a=waitNum / b=dir / c=status / d=countdown` 字段映射；
+- 新增 `IntervalCameraData → interval_camera` TCP 镜像；
 - 支持同一路口多方向红绿灯；
 - 签名与猴哥原包不同，安装前需卸载原包；
 - 仅用于个人测试，升级/登录风险自行评估。
@@ -170,18 +172,18 @@ WiFi 采用 `gps流转/LaneNav` 的结构：
 
 ### 1. 安装
 
-从 [Releases](https://github.com/ml3595541/phonehud/releases/tag/v2.8.0) 下载：
+从 [Releases](https://github.com/ml3595541/phonehud/releases/tag/v3.0.0) 下载：
 
-- [PhoneHUD-2.8.0.apk](https://github.com/ml3595541/phonehud/releases/download/v2.8.0/PhoneHUD-2.8.0.apk) → 手机
-- [CarBridge-2.8.0.apk](https://github.com/ml3595541/phonehud/releases/download/v2.8.0/CarBridge-2.8.0.apk) → 车机
-- [正式版打包下载](https://github.com/ml3595541/phonehud/releases/download/v2.8.0/PhoneHUD-2.8.0-official.zip)（两个 APK + 使用说明）
-- [高德9.5猴哥巡航红绿灯补丁](https://github.com/ml3595541/phonehud/releases/download/v2.8.0/Amap-9.5-Houge-CruiseLights-Patched.apk)（巡航红绿灯多方向，需卸载原猴哥包）
+- [PhoneHUD-3.0.0.apk](https://github.com/ml3595541/phonehud/releases/download/v3.0.0/PhoneHUD-3.0.0.apk) → 手机
+- [CarBridge-3.0.0.apk](https://github.com/ml3595541/phonehud/releases/download/v3.0.0/CarBridge-3.0.0.apk) → 车机
+- [正式版打包下载](https://github.com/ml3595541/phonehud/releases/download/v3.0.0/PhoneHUD-3.0.0-official.zip)（两个 APK + 使用说明）
+- [高德9.5猴哥巡航红绿灯补丁](https://github.com/ml3595541/phonehud/releases/download/v3.0.0/Amap-9.5-Houge-IntervalMirror.apk)（巡航红绿灯多方向，需卸载原猴哥包）
 
 或：
 
 ```bash
-adb install -r 正式版/手机端HUD-2.8.0.apk
-adb install -r 正式版/车机桥接插件-2.8.0.apk
+adb install -r 正式版/手机端HUD-3.0.0.apk
+adb install -r 正式版/车机桥接插件-3.0.0.apk
 ```
 
 ### 2. 手机开热点

@@ -1179,10 +1179,17 @@ public class HudView extends View {
         }
         pStroke.clearShadowLayer();
         pFill.clearShadowLayer();
-        // 车道导航：道路名放在车道箭头下方、红绿灯上方，单排
-        drawCurrentRoadLine(c, 2352f, 820f, 1220f, 46f);
-        drawCompactInstruction(c);
-        drawTrafficBarAt(c, 1650f, 2352f, 900f, 940f, 884f);
+        if (lightsVisible()) {
+            // 有红绿灯：保持原布局
+            drawCurrentRoadLine(c, 2352f, 820f, 1220f, 46f);
+            drawCompactInstruction(c);
+            drawTrafficBarAt(c, 1650f, 2352f, 900f, 940f, 884f);
+        } else {
+            // 没有红绿灯：整块向左、向下移动，放大，底部与“用时”对齐
+            drawCurrentRoadLine(c, 2352f, 900f, 1220f, 54f);
+            drawCompactInstruction(c, 1102f, 840f, 60f, 1200f);
+            drawTrafficBarAt(c, 1102f, 2352f, 960f, 1010f, 940f);
+        }
         drawLights(c);
     }
 
@@ -1531,6 +1538,10 @@ public class HudView extends View {
     }
 
     private void drawCompactInstruction(Canvas c) {
+        drawCompactInstruction(c, 1650f, 770f, 44f, 680f);
+    }
+
+    private void drawCompactInstruction(Canvas c, float x, float y, float size, float maxWidth) {
         String dist;
         String unit;
         if (state.distanceM >= 1000f) {
@@ -1545,13 +1556,10 @@ public class HudView extends View {
         String road = "";
         String next = "";
 
-        float x = 1650f;
-        float y = 770f;
-        float size = 44f;
         setText(pDigit, size, WHITE, Paint.Align.LEFT);
         float total = pDigit.measureText("前方 " + dist + " " + unit + "  "
                 + label + " " + road + "  " + next);
-        while (total > 680f && size > 30f) {
+        while (total > maxWidth && size > 30f) {
             size -= 2f;
             setText(pDigit, size, WHITE, Paint.Align.LEFT);
             total = pDigit.measureText("前方 " + dist + " " + unit + "  "

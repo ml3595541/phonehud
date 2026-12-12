@@ -457,6 +457,16 @@ final class BridgeFrameParser {
                 state.lastLightData = "hook facility " + root.optInt("count", 0);
                 return;
             }
+            if ("interval_camera".equals(type)) {
+                state.intervalActive = true;
+                state.lastIntervalMs = android.os.SystemClock.elapsedRealtime();
+                state.intervalAvgSpeed = root.optInt("averageSpeed", 0);
+                state.intervalLimit = root.optInt("limitSpeed", 0);
+                state.intervalStartText = root.optString("startDistanceText", "");
+                state.intervalEndText = root.optString("endDistanceText", "");
+                state.lastLightData = "hook interval " + state.intervalAvgSpeed + "km/h";
+                return;
+            }
             if ("traffic_incident".equals(type)) {
                 JSONArray list = root.optJSONArray("list");
                 if (list != null && list.length() > 0) {
