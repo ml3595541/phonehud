@@ -30,7 +30,7 @@ public class HudView extends View {
     }
 
     private static final int BG = 0xFF04070B;
-    private static final int WHITE = 0xFFECF6FF;
+    private static final int WHITE = 0xFFFFFFFF;
     private static final int CYAN = 0xFF3AE2FF;
     private static final int MUTED = 0xFF7E94A8;
     private static final int DIM = 0xFF586C80;
@@ -141,9 +141,23 @@ public class HudView extends View {
             }
         }
         drawBrackets(canvas);
+        drawLightDebug(canvas);
         drawVignette(canvas);
+        drawNightDim(canvas);
 
         canvas.restoreToCount(save);
+    }
+
+    private void drawLightDebug(Canvas c) {
+        if (!state.lightDebug || state.lastLightData.isEmpty()) {
+            return;
+        }
+        String text = state.lastLightData;
+        if (text.length() > 120) {
+            text = text.substring(0, 120) + "...";
+        }
+        setText(pText, 18f, 0xFFFFFFFF, Paint.Align.LEFT);
+        c.drawText(text, 80f, 1050f, pText);
     }
 
     @Override
@@ -165,6 +179,15 @@ public class HudView extends View {
     }
 
     // ---------------------------------------------------------------- scene
+
+    private void drawNightDim(Canvas c) {
+        if (!state.nightMode) {
+            return;
+        }
+        // 跟随高德夜间模式：整屏压暗，降低夜间刺眼亮度
+        pFill.setColor(0x66000000);
+        c.drawRect(0f, 0f, 2400f, 1080f, pFill);
+    }
 
     private void drawBackground(Canvas c) {
         pFill.setShader(new RadialGradient(620f, 540f, 820f,
@@ -220,25 +243,25 @@ public class HudView extends View {
         pFill.setColor(0xE63AE2FF);
         c.drawPath(path, pFill);
 
-        setText(pText, 23f, 0xE6FFFFFF, Paint.Align.LEFT);
+        setText(pText, 23f, 0xFFFFFFFF, Paint.Align.LEFT);
         float w = spaced(c, "NIGHT HUD", 112f, 79f, pText, 5.5f);
         if (state.demo) {
             setText(pText, 18f, 0xB3FFBA28, Paint.Align.LEFT);
             spaced(c, "DEMO", 112f + w + 22f, 79f, pText, 3f);
         } else if ("car".equals(state.source)) {
-            setText(pText, 18f, 0xE6FFFFFF, Paint.Align.LEFT);
+            setText(pText, 18f, 0xFFFFFFFF, Paint.Align.LEFT);
             spaced(c, "CAR", 112f + w + 22f, 79f, pText, 3f);
         } else if ("link".equals(state.source)) {
-            setText(pText, 18f, 0xE6FFFFFF, Paint.Align.LEFT);
+            setText(pText, 18f, 0xFFFFFFFF, Paint.Align.LEFT);
             spaced(c, "LINK", 112f + w + 22f, 79f, pText, 3f);
         } else if ("bt".equals(state.source)) {
-            setText(pText, 18f, 0xE6FFFFFF, Paint.Align.LEFT);
+            setText(pText, 18f, 0xFFFFFFFF, Paint.Align.LEFT);
             spaced(c, "BT", 112f + w + 22f, 79f, pText, 3f);
         } else if ("wifi".equals(state.source)) {
-            setText(pText, 18f, 0xE6FFFFFF, Paint.Align.LEFT);
+            setText(pText, 18f, 0xFFFFFFFF, Paint.Align.LEFT);
             spaced(c, "WIFI", 112f + w + 22f, 79f, pText, 3f);
         } else if ("auto".equals(state.source)) {
-            setText(pText, 18f, 0xE6FFFFFF, Paint.Align.LEFT);
+            setText(pText, 18f, 0xFFFFFFFF, Paint.Align.LEFT);
             spaced(c, "AUTO", 112f + w + 22f, 79f, pText, 3f);
         }
 
@@ -249,9 +272,9 @@ public class HudView extends View {
         c.drawText(state.clock, 1200f, 94f, pMono);
 
         // GPS
-        setText(pText, 21f, 0xE6FFFFFF, Paint.Align.LEFT);
+        setText(pText, 21f, 0xFFFFFFFF, Paint.Align.LEFT);
         spaced(c, "GPS", 2038f, 79f, pText, 3.5f);
-        setText(pMono, 25f, 0xE6FFFFFF, Paint.Align.LEFT);
+        setText(pMono, 25f, 0xFFFFFFFF, Paint.Align.LEFT);
         String gps = state.gpsOn ? (state.sats + "/" + state.satsUsed) : "--/--";
         c.drawText(gps, 2106f, 80f, pMono);
 
@@ -275,8 +298,14 @@ public class HudView extends View {
         pStroke.setColor(0xAA3AE2FF);
         pStroke.setStrokeWidth(1.5f);
         c.drawRoundRect(rect, 10f, 10f, pStroke);
-        setText(pText, 42f, 0xFF3AE2FF, Paint.Align.CENTER);
-        spaced(c, "设置", settingsButton.centerX(), settingsButton.centerY() + 4f, pText, 7f);
+        setText(pText, 42f, 0xFF3AE2FF, Paint.Align.LEFT);
+        String label = "设置";
+        float tracking = 7f;
+        float textWidth = pText.measureText(label) + tracking * (label.length() - 1);
+        float textX = settingsButton.centerX() - textWidth / 2f;
+        Paint.FontMetrics fm = pText.getFontMetrics();
+        float baseline = settingsButton.centerY() - (fm.ascent + fm.descent) / 2f;
+        spaced(c, label, textX, baseline, pText, tracking);
     }
 
     private void drawSpeedScaleFlow(Canvas c) {
@@ -333,9 +362,9 @@ public class HudView extends View {
     private void drawSpeedCruise(Canvas c) {
         if (!intervalOn()) {
             drawSettingsButton(c);
-            setText(pReg, 40f, 0xE6FFFFFF, Paint.Align.CENTER);
+            setText(pReg, 40f, 0xFFFFFFFF, Paint.Align.CENTER);
             c.drawText("车速", 1200f, 176f, pReg);
-            setText(pText, 22f, 0xB3FFFFFF, Paint.Align.CENTER);
+            setText(pText, 22f, 0xFFFFFFFF, Paint.Align.CENTER);
             spaced(c, "SPEED", 1200f, 220f, pText, 6f);
         }
 
@@ -354,11 +383,29 @@ public class HudView extends View {
         pDigit.clearShadowLayer();
         drawCameraBadge(c);
 
-        setText(pReg, 48f, 0xE6FFFFFF, Paint.Align.CENTER);
-        c.drawText("km/h", 1200f, 760f, pReg);
-        if (state.cruiseRoad != null && !state.cruiseRoad.isEmpty()) {
-            setText(pReg, 34f, 0xCCFFFFFF, Paint.Align.CENTER);
-            c.drawText(ellipsize(pReg, state.cruiseRoad, 900f), 1200f, 820f, pReg);
+        boolean lights = lightsVisible();
+        setText(pReg, 48f, 0xFFFFFFFF, Paint.Align.CENTER);
+        c.drawText("km/h", 1200f, lights ? 760f : 728f, pReg);
+        String cruiseRoad = currentRoadText();
+        if (!cruiseRoad.isEmpty()) {
+            if (lights) {
+                // 有红绿灯：缩小并停在灯框上方，避免重合
+                setText(pReg, 68f, 0xFFFFFFFF, Paint.Align.CENTER);
+                c.drawText(ellipsize(pReg, cruiseRoad, 700f), 1200f, 820f, pReg);
+            } else {
+                // 无红绿灯：占用红绿灯那一排，文字高度接近灯框 190
+                // 左侧必须给“里程/用时”留空间：一旦居中会压到左侧，就整体靠右
+                setText(pReg, 200f, 0xFFFFFFFF, Paint.Align.CENTER);
+                float fullW = pReg.measureText(cruiseRoad);
+                float centeredLeft = 1200f - fullW / 2f;
+                if (centeredLeft < 1080f) {
+                    String shown = ellipsize(pReg, cruiseRoad, 1250f);
+                    setText(pReg, 200f, 0xFFFFFFFF, Paint.Align.RIGHT);
+                    c.drawText(shown, 2352f, 1012f, pReg);
+                } else {
+                    c.drawText(cruiseRoad, 1200f, 1012f, pReg);
+                }
+            }
         }
         drawIntervalBar(c);
 
@@ -373,14 +420,14 @@ public class HudView extends View {
             c.drawCircle(168f, 930f, 64f, pStroke);
             setText(pDigit, state.limit >= 100 ? 52f : 62f, WHITE, Paint.Align.CENTER);
             c.drawText(String.valueOf(state.limit), 168f, 952f, pDigit);
-            setText(pReg, 22f, 0xE6FFFFFF, Paint.Align.CENTER);
+            setText(pReg, 22f, 0xFFFFFFFF, Paint.Align.CENTER);
             c.drawText("限速", 168f, 1048f, pReg);
         }
 
         float kmX = state.limitKnown ? 320f : 168f;
         float timeX = state.limitKnown ? 660f : 560f;
-        setText(pText, 38f, 0xE6FFFFFF, Paint.Align.LEFT);
-        spaced(c, "里程", kmX, 860f, pText, 4.6f);
+        setText(pText, 76f, 0xFFFFFFFF, Paint.Align.LEFT);
+        spaced(c, "里程", kmX, 905f, pText, 7f);
         String km = String.format(Locale.US, "%.1f", state.tripKm);
         float kmSize = 100f;
         setText(pMono, kmSize, WHITE, Paint.Align.LEFT);
@@ -390,11 +437,11 @@ public class HudView extends View {
         }
         c.drawText(km, kmX, 1010f, pMono);
         float kmw = pMono.measureText(km);
-        setText(pReg, 46f, 0xE6FFFFFF, Paint.Align.LEFT);
+        setText(pReg, 46f, 0xFFFFFFFF, Paint.Align.LEFT);
         c.drawText("km", kmX + kmw + 14f, 1008f, pReg);
 
-        setText(pText, 38f, 0xE6FFFFFF, Paint.Align.LEFT);
-        spaced(c, "用时", timeX, 860f, pText, 4.6f);
+        setText(pText, 76f, 0xFFFFFFFF, Paint.Align.LEFT);
+        spaced(c, "用时", timeX, 905f, pText, 7f);
         float timeSize = 100f;
         setText(pMono, timeSize, WHITE, Paint.Align.LEFT);
         while (pMono.measureText(state.tripTime) > 300f && timeSize > 64f) {
@@ -409,9 +456,9 @@ public class HudView extends View {
             drawSettingsButton(c);
             pFill.setColor(0xE63AE2FF);
             c.drawRect(64f, 146f, 70f, 184f, pFill);
-            setText(pReg, 32f, 0xE6FFFFFF, Paint.Align.LEFT);
+            setText(pReg, 32f, 0xFFFFFFFF, Paint.Align.LEFT);
             c.drawText("车速", 92f, 176f, pReg);
-            setText(pText, 21f, 0xB3FFFFFF, Paint.Align.LEFT);
+            setText(pText, 21f, 0xFFFFFFFF, Paint.Align.LEFT);
             spaced(c, "SPEED", 166f, 176f, pText, 5.4f);
         }
 
@@ -430,14 +477,14 @@ public class HudView extends View {
         drawCameraBadge(c);
 
         float w = pDigit.measureText(value);
-        setText(pReg, 46f, 0xE6FFFFFF, Paint.Align.LEFT);
+        setText(pReg, 46f, 0xFFFFFFFF, Paint.Align.LEFT);
         c.drawText("km/h", 64f + w + 22f, 688f, pReg);
 
         // 流光刻度
         drawSpeedScaleFlow(c);
-        setText(pMono, 19f, 0xB3FFFFFF, Paint.Align.LEFT);
+        setText(pMono, 19f, 0xFFFFFFFF, Paint.Align.LEFT);
         c.drawText("0", 64f, 794f, pMono);
-        setText(pMono, 19f, 0xB3FFFFFF, Paint.Align.RIGHT);
+        setText(pMono, 19f, 0xFFFFFFFF, Paint.Align.RIGHT);
         c.drawText("200", 982f, 794f, pMono);
 
         drawIntervalBar(c);
@@ -454,15 +501,15 @@ public class HudView extends View {
             c.drawCircle(168f, 930f, 64f, pStroke);
             setText(pDigit, state.limit >= 100 ? 52f : 62f, WHITE, Paint.Align.CENTER);
             c.drawText(String.valueOf(state.limit), 168f, 952f, pDigit);
-            setText(pReg, 22f, 0xE6FFFFFF, Paint.Align.CENTER);
+            setText(pReg, 22f, 0xFFFFFFFF, Paint.Align.CENTER);
             c.drawText("限速", 168f, 1048f, pReg);
         }
 
         // 里程 / 用时：放大并占满左下；无路牌时整体左移补位
         float kmX = state.limitKnown ? 320f : 168f;
         float timeX = state.limitKnown ? 660f : 560f;
-        setText(pText, 38f, 0xE6FFFFFF, Paint.Align.LEFT);
-        spaced(c, "里程", kmX, 860f, pText, 4.6f);
+        setText(pText, 76f, 0xFFFFFFFF, Paint.Align.LEFT);
+        spaced(c, "里程", kmX, 905f, pText, 7f);
         String km = String.format(Locale.US, "%.1f", state.tripKm);
         float kmSize = 100f;
         setText(pMono, kmSize, WHITE, Paint.Align.LEFT);
@@ -472,11 +519,11 @@ public class HudView extends View {
         }
         c.drawText(km, kmX, 1010f, pMono);
         float kmw = pMono.measureText(km);
-        setText(pReg, 46f, 0xE6FFFFFF, Paint.Align.LEFT);
+        setText(pReg, 46f, 0xFFFFFFFF, Paint.Align.LEFT);
         c.drawText("km", kmX + kmw + 14f, 1008f, pReg);
 
-        setText(pText, 38f, 0xE6FFFFFF, Paint.Align.LEFT);
-        spaced(c, "用时", timeX, 860f, pText, 4.6f);
+        setText(pText, 76f, 0xFFFFFFFF, Paint.Align.LEFT);
+        spaced(c, "用时", timeX, 905f, pText, 7f);
         float timeSize = 100f;
         setText(pMono, timeSize, WHITE, Paint.Align.LEFT);
         while (pMono.measureText(state.tripTime) > 300f && timeSize > 64f) {
@@ -532,7 +579,7 @@ public class HudView extends View {
         setText(pDigit, 26f, color, Paint.Align.LEFT);
         c.drawText(String.valueOf(state.cameraSpeedKmh), x + 84f, y + 34f, pDigit);
         if (state.cameraDistM > 0) {
-            setText(pReg, 21f, alert ? 0xFFFF8A80 : 0xCCFFFFFF, Paint.Align.LEFT);
+            setText(pReg, 21f, alert ? 0xFFFF8A80 : 0xFFFFFFFF, Paint.Align.LEFT);
             String d = state.cameraDistM >= 1000
                     ? String.format(java.util.Locale.US, "%.1fkm", state.cameraDistM / 1000f)
                     : state.cameraDistM + "m";
@@ -632,7 +679,7 @@ public class HudView extends View {
         float x0 = 1102f;
         float x1 = 2352f;
         float spacing = (x1 - x0) / n;
-        float arrowLength = n <= 3 ? 560f : (n <= 5 ? 540f : (n == 6 ? 480f : 420f));
+        float arrowLength = n <= 3 ? 440f : (n <= 5 ? 420f : (n == 6 ? 380f : 340f));
         float center = (x0 + x1) / 2f;
         boolean anyAdvised = false;
         for (HudState.Lane lane : state.lanes) {
@@ -660,11 +707,41 @@ public class HudView extends View {
     }
 
     private void drawCruiseRoad(Canvas c) {
-        if (state.cruiseRoad == null || state.cruiseRoad.isEmpty()) {
+        String road = currentRoadText();
+        if (road.isEmpty()) {
             return;
         }
-        setText(pReg, 34f, 0xCCFFFFFF, Paint.Align.CENTER);
-        c.drawText(ellipsize(pReg, state.cruiseRoad, 900f), 1727f, 760f, pReg);
+        // 巡航车道模式：道路名放在红绿灯卡片正上方
+        setText(pReg, 136f, 0xFFFFFFFF, Paint.Align.CENTER);
+        c.drawText(ellipsize(pReg, road, 1220f), 1727f, 805f, pReg);
+    }
+
+    private boolean lightsVisible() {
+        return state.lights != null && !state.lights.isEmpty()
+                && state.lastLightMs > 0L
+                && android.os.SystemClock.elapsedRealtime() - state.lastLightMs <= 30000L;
+    }
+
+    private String currentRoadText() {
+        if (state.currentRoad != null && !state.currentRoad.isEmpty()) {
+            return state.currentRoad;
+        }
+        if (state.cruiseRoad != null && !state.cruiseRoad.isEmpty()) {
+            return state.cruiseRoad;
+        }
+        if (state.road != null && !state.road.isEmpty()) {
+            return state.road;
+        }
+        return state.lastRoad == null ? "" : state.lastRoad;
+    }
+
+    private void drawCurrentRoadLine(Canvas c, float x, float y, float maxWidth, float size) {
+        String road = currentRoadText();
+        if (road.isEmpty()) {
+            return;
+        }
+        setText(pReg, size, 0xFFFFFFFF, Paint.Align.RIGHT);
+        c.drawText(ellipsize(pReg, road, maxWidth), x, y, pReg);
     }
 
     private void drawNavigation(Canvas c) {
@@ -713,7 +790,7 @@ public class HudView extends View {
             drawDistance(c);
             drawInstruction(c);
             if (state.next != null && !state.next.isEmpty()) {
-                setText(pReg, 46f, 0xE6FFFFFF, Paint.Align.RIGHT);
+                setText(pReg, 46f, 0xFFFFFFFF, Paint.Align.RIGHT);
                 c.drawText(state.next, 2352f, 681f, pReg);
             }
         }
@@ -878,16 +955,16 @@ public class HudView extends View {
             unit = "m";
         }
 
-        setText(pReg, 42f, 0xE6FFFFFF, Paint.Align.LEFT);
+        setText(pReg, 42f, 0xFFFFFFFF, Paint.Align.LEFT);
         float wf = pReg.measureText("前方");
         setText(pDigit, num.length() >= 4 ? 180f : 220f, WHITE, Paint.Align.LEFT);
         float wn = pDigit.measureText(num);
-        setText(pReg, 84f, 0xE6FFFFFF, Paint.Align.LEFT);
+        setText(pReg, 84f, 0xFFFFFFFF, Paint.Align.LEFT);
         float wu = pReg.measureText(unit);
         float total = wf + 22f + wn + 18f + wu;
         float x = 2352f - total;
 
-        setText(pReg, 42f, 0xE6FFFFFF, Paint.Align.LEFT);
+        setText(pReg, 42f, 0xFFFFFFFF, Paint.Align.LEFT);
         c.drawText("前方", x, 430f, pReg);
 
         setText(pDigit, num.length() >= 4 ? 180f : 220f, WHITE, Paint.Align.LEFT);
@@ -895,7 +972,7 @@ public class HudView extends View {
         c.drawText(num, x + wf + 22f, 436f, pDigit);
         pDigit.clearShadowLayer();
 
-        setText(pReg, 84f, 0xE6FFFFFF, Paint.Align.LEFT);
+        setText(pReg, 84f, 0xFFFFFFFF, Paint.Align.LEFT);
         c.drawText(unit, x + wf + 22f + wn + 18f, 432f, pReg);
     }
 
@@ -981,8 +1058,9 @@ public class HudView extends View {
     private boolean hasLanes() {
         // 高德车道条本身没有超时：只在 drive_way_enabled=false / 车道清空时退出。
         // 堵车时即使长时间停在路口，也保持车道引导。
+        // 只有 1 条车道时继续用原来的单箭头导航布局，不切车道条。
         return state.navLinked
-                && !state.lanes.isEmpty()
+                && state.lanes.size() >= 2
                 && state.lastLaneMs != 0L;
     }
 
@@ -1101,6 +1179,8 @@ public class HudView extends View {
         }
         pStroke.clearShadowLayer();
         pFill.clearShadowLayer();
+        // 车道导航：道路名放在车道箭头下方、红绿灯上方，单排
+        drawCurrentRoadLine(c, 2352f, 820f, 1220f, 46f);
         drawCompactInstruction(c);
         drawTrafficBarAt(c, 1650f, 2352f, 900f, 940f, 884f);
         drawLights(c);
@@ -1461,12 +1541,13 @@ public class HudView extends View {
             unit = "m";
         }
         String label = maneuverLabel();
-        String road = state.road == null ? "" : state.road;
-        String next = state.next == null ? "" : state.next;
+        // 道路名由 drawCurrentRoadLine 单独一行显示，这里只保留距离和动作
+        String road = "";
+        String next = "";
 
         float x = 1650f;
-        float y = 786f;
-        float size = 48f;
+        float y = 770f;
+        float size = 44f;
         setText(pDigit, size, WHITE, Paint.Align.LEFT);
         float total = pDigit.measureText("前方 " + dist + " " + unit + "  "
                 + label + " " + road + "  " + next);
@@ -1487,7 +1568,7 @@ public class HudView extends View {
         c.drawText(road, x, y, pDigit);
         x += pDigit.measureText(road);
         if (!next.isEmpty()) {
-            setText(pDigit, size, 0xD8FFFFFF, Paint.Align.LEFT);
+            setText(pDigit, size, 0xFFFFFFFF, Paint.Align.LEFT);
             c.drawText("  " + next, x, y, pDigit);
         }
     }
@@ -1641,10 +1722,10 @@ public class HudView extends View {
                 || android.os.SystemClock.elapsedRealtime() - state.lastLightMs > 30000L) {
             return;
         }
-        int n = Math.min(3, state.lights.size());
-        float w = 164f;
+        int n = Math.min(5, state.lights.size());
+        float w = n <= 3 ? 164f : (n == 4 ? 150f : 132f);
         float h = 190f;
-        float gap = 10f;
+        float gap = n <= 3 ? 10f : 8f;
         float y = 845f;
         float total = n * w + (n - 1) * gap;
         float x0 = 1299f - total / 2f;
@@ -1698,9 +1779,16 @@ public class HudView extends View {
 
             float cx = x + w / 2f;
             drawCardArrow(c, cx, y + 56f, light.kind);
-            String text = String.valueOf(shownSeconds);
-            setText(pDigit, text.length() > 2 ? 62f : 76f, WHITE, Paint.Align.CENTER);
+            boolean caution = light.state == 4;
+            String text = caution && shownSeconds <= 0
+                    ? "注意" : String.valueOf(shownSeconds);
+            float textSize = text.length() > 2 ? (caution ? 52f : 62f) : 76f;
+            setText(pDigit, textSize, caution ? 0xFFFFD36A : WHITE, Paint.Align.CENTER);
             c.drawText(text, cx, y + 150f, pDigit);
+            if (caution && shownSeconds > 0) {
+                setText(pReg, 20f, 0xCCFFD36A, Paint.Align.CENTER);
+                c.drawText("注意", cx, y + 178f, pReg);
+            }
         }
     }
 
@@ -1712,11 +1800,11 @@ public class HudView extends View {
     }
 
     private void drawCardArrow(Canvas c, float cx, float cy, int kind) {
-        pStroke.setColor(0xF2FFFFFF);
+        pStroke.setColor(0xFFFFFFFF);
         pStroke.setStrokeWidth(11f);
         pStroke.setStrokeCap(Paint.Cap.ROUND);
         pStroke.setStrokeJoin(Paint.Join.ROUND);
-        pFill.setColor(0xF2FFFFFF);
+        pFill.setColor(0xFFFFFFFF);
         if (kind == 0) {
             path.reset();
             path.moveTo(cx + 18f, cy + 24f);
@@ -1739,6 +1827,20 @@ public class HudView extends View {
             path.moveTo(cx + 44f, cy - 6f);
             path.lineTo(cx + 18f, cy - 24f);
             path.lineTo(cx + 18f, cy + 12f);
+            path.close();
+            c.drawPath(path, pFill);
+        } else if (kind == 3) {
+            path.reset();
+            path.moveTo(cx + 16f, cy + 24f);
+            path.lineTo(cx + 16f, cy - 6f);
+            path.quadTo(cx + 16f, cy - 32f, cx - 8f, cy - 32f);
+            path.quadTo(cx - 30f, cy - 32f, cx - 30f, cy - 6f);
+            path.lineTo(cx - 30f, cy + 4f);
+            c.drawPath(path, pStroke);
+            path.reset();
+            path.moveTo(cx - 30f, cy + 4f);
+            path.lineTo(cx - 46f, cy - 14f);
+            path.lineTo(cx - 14f, cy - 14f);
             path.close();
             c.drawPath(path, pFill);
         } else {

@@ -24,8 +24,16 @@ final class BridgeFrameParser {
             if (ex == null) {
                 return false;
             }
+            if (key == 65001) {
+                if (state.navVendorPref != 1) {
+                    parseHookLights(ex, state);
+                }
+                return false;
+            }
             if (key == 60073) {
-                parseLights(ex, state);
+                if (state.navVendorPref != 2) {
+                    parseLights(ex, state);
+                }
                 return false;
             }
             if (key == 13011) {
@@ -79,6 +87,7 @@ final class BridgeFrameParser {
             }
             String next = getString(ex, "NEXT_ROAD_NAME");
             String cur = getString(ex, "CUR_ROAD_NAME");
+            state.currentRoad = cur;
             state.road = next.isEmpty() ? cur : next;
             if (exit) {
                 if (!exitName.isEmpty()) {
@@ -175,6 +184,7 @@ final class BridgeFrameParser {
             road = getString(ex, "ROAD_NAME");
         }
         state.cruiseRoad = road;
+        state.currentRoad = road;
         state.road = road;
         int limit = getInt(ex, "LIMITED_SPEED");
         if (limit > 0) {
@@ -250,6 +260,14 @@ final class BridgeFrameParser {
 
     private static void parseNavState(JSONObject ex, HudState state) {
         int st = getInt(ex, "EXTRA_STATE");
+        if (st == 37) {
+            state.nightMode = false;
+            return;
+        }
+        if (st == 38) {
+            state.nightMode = true;
+            return;
+        }
         if (st == 9 || st == 25) {
             state.navLinked = false;
             state.cruise = false;
@@ -412,6 +430,90 @@ final class BridgeFrameParser {
     }
 
     /** 60073：红绿灯读秒。 */
+    static void parseHookLine(String line, HudState state) {
+        try {
+            JSONObject ex = new JSONObject();
+            ex.put("HOOK_JSON", line);
+            parseHookLights(ex, state);
+        } catch (Throwable t) {
+            Log.w(TAG, "hook line: " + t.getClass().getSimpleName());
+        }
+    }
+
+    /** 猴哥魔改高德：traffic_light_schedule 原始 JSON。 */
+    static void parseHookLights(JSONObject ex, HudState state) {
+        try {
+            String raw = ex.optString("HOOK_JSON", "");
+            if (raw.isEmpty()) {
+                return;
+            }
+            JSONObject root = new JSONObject(raw);
+            String type = root.optString("type", "");
+            if ("traffic_light_coords".equals(type)) {
+                state.lastLightData = "hook coords " + root.optInt("count", 0);
+                return;
+            }
+            if ("traffic_light_facility".equals(type)) {
+                state.lastLightData = "hook facility " + root.optInt("count", 0);
+                return;
+            }
+            if ("traffic_incident".equals(type)) {
+                JSONArray list = root.optJSONArray("list");
+                if (list != null && list.length() > 0) {
+                    JSONObject first = list.optJSONObject(0);
+                    int dist = first == null ? 0 : first.optInt("dist", 0);
+                    state.incident = dist > 0 ? "前方交通事件 " + dist + "m" : "前方交通事件";
+                }
+                state.lastLightData = "hook incident " + root.optInt("count", 0);
+                return;
+            }
+            if (!"traffic_light_schedule".equals(type)) {
+                return;
+            }
+            JSONArray lights = root.optJSONArray("lights");
+            if (lights == null || lights.length() == 0) {
+                return;
+            }
+            state.lightFrames++;
+            state.navLinked = true;
+            state.demo = false;
+            state.cruise = true;
+            state.lastLightData = raw.length() > 500 ? raw.substring(0, 500) : raw;
+            state.lights.clear();
+            for (int i = 0; i < lights.length(); i++) {
+                JSONObject light = lights.optJSONObject(i);
+                if (light == null) continue;
+                int status = cameraHudStatus(light.optInt("status", -1));
+                int countdown = light.optInt("countdown", 0);
+                JSONArray phases = light.optJSONArray("phases");
+                if (phases == null || phases.length() == 0) {
+                    JSONObject item = new JSONObject();
+                    item.put("trafficLightStatus", status);
+                    item.put("dir", 2);
+                    item.put("redLightCountDownSeconds", countdown);
+                    addLight(state, item, true);
+                    continue;
+                }
+                for (int j = 0; j < phases.length(); j++) {
+                    JSONObject phase = phases.optJSONObject(j);
+                    if (phase == null) continue;
+                    int dir = cameraHudDir(phase.optInt("type", 4));
+                    long remain = phase.optLong("remainMs", 0L);
+                    int sec = remain > 0 ? (int) Math.max(0, (remain + 999) / 1000) : countdown;
+                    JSONObject item = new JSONObject();
+                    item.put("trafficLightStatus", status);
+                    item.put("dir", dir);
+                    item.put("redLightCountDownSeconds", sec);
+                    addLight(state, item, true);
+                }
+            }
+            state.lastLightMs = state.lights.isEmpty()
+                    ? 0L : android.os.SystemClock.elapsedRealtime();
+        } catch (Throwable t) {
+            Log.w(TAG, "hook lights parse: " + t.getClass().getSimpleName());
+        }
+    }
+
     static void parseLights(JSONObject ex, HudState state) {
         try {
             state.lightFrames++;
@@ -426,6 +528,7 @@ final class BridgeFrameParser {
                 for (int i = 0; i < array.length(); i++) {
                     JSONObject item = array.optJSONObject(i);
                     if (item != null) {
+                        normalizeCameraLightItem(item);
                         addLight(state, item, true);
                     }
                 }
@@ -439,6 +542,59 @@ final class BridgeFrameParser {
             }
         } catch (Throwable t) {
             Log.w(TAG, "lights parse: " + t.getClass().getSimpleName());
+        }
+    }
+
+    /**
+     * 猴哥 CameraLightInfo 使用高德常量：
+     * status 1红 4绿 0/2/3/5/6黄
+     * dir 0掉头 1左 2右 3右 4直 5/6左斜 7/8右斜
+     * HUD 巡航内部使用：status 0红 1绿 其他黄；dir 1左 2直 3右。
+     */
+    private static void normalizeCameraLightItem(JSONObject item) {
+        if (!item.has("waitNum")) {
+            return;
+        }
+        int rawStatus = item.optInt("trafficLightStatus",
+                item.optInt("status", -1));
+        int rawDir = item.optInt("dir", 4);
+        try {
+            item.put("trafficLightStatus", cameraHudStatus(rawStatus));
+            item.put("dir", cameraHudDir(rawDir));
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private static int cameraHudStatus(int rawStatus) {
+        // CameraLightInfo 实际编码：0=红，1/2/4=绿，3/5/6=黄
+        if (rawStatus == 0) {
+            return 0;   // 红
+        }
+        if (rawStatus == 1 || rawStatus == 2 || rawStatus == 4) {
+            return 1;   // 绿
+        }
+        return 2;       // 黄/未知
+    }
+
+    private static int cameraHudDir(int rawDir) {
+        // CameraLightInfo 实际方向：0掉头 1左 2直 3右 4直 5/6左斜 7/8右斜
+        switch (rawDir) {
+            case 1:
+                return 1;   // 左
+            case 2:
+            case 4:
+                return 2;   // 直行
+            case 3:
+            case 7:
+            case 8:
+                return 3;   // 右
+            case 0:
+                return 4;   // 掉头
+            case 5:
+            case 6:
+                return 1;   // 左斜
+            default:
+                return 2;
         }
     }
 
@@ -460,7 +616,8 @@ final class BridgeFrameParser {
         if (type == 0 && seconds <= 0) {
             return;
         }
-        if (seconds <= 0 && type != 1 && type != 4) {
+        // 黄灯即使没有倒计时也要显示“注意”
+        if (seconds <= 0 && type != 1 && type != 2 && type != 4) {
             return;
         }
 
@@ -482,6 +639,8 @@ final class BridgeFrameParser {
                 kind = 0;
             } else if (direction == 3) {
                 kind = 2;
+            } else if (direction == 4) {
+                kind = 3;
             } else {
                 kind = 1;
             }

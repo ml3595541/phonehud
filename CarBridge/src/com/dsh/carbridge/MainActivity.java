@@ -216,11 +216,88 @@ public class MainActivity extends Activity {
         });
         bootCard.addView(openAuto);
 
+        android.widget.CheckBox autoHotspot = new android.widget.CheckBox(this);
+        autoHotspot.setText("启动桥接时自动开启车机热点");
+        autoHotspot.setTextSize(14f);
+        autoHotspot.setTextColor(0xFFECF6FF);
+        autoHotspot.setChecked(getSharedPreferences("carbridge", MODE_PRIVATE)
+                .getBoolean("autoHotspot", false));
+        autoHotspot.setOnCheckedChangeListener(new android.widget.CompoundButton.OnCheckedChangeListener() {
+            @Override
+            public void onCheckedChanged(android.widget.CompoundButton buttonView, boolean isChecked) {
+                getSharedPreferences("carbridge", MODE_PRIVATE).edit()
+                        .putBoolean("autoHotspot", isChecked).apply();
+            }
+        });
+        bootCard.addView(autoHotspot);
+
+        Button hotspotNow = new Button(this);
+        hotspotNow.setText("立即开启车机热点");
+        styleGhost(hotspotNow);
+        hotspotNow.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                hotspotNow.setEnabled(false);
+                HotspotController.enable(MainActivity.this, new HotspotController.Callback() {
+                    @Override
+                    public void onResult(boolean ok, String message) {
+                        hotspotNow.setEnabled(true);
+                        Toast.makeText(MainActivity.this, message, Toast.LENGTH_LONG).show();
+                        if (!ok) {
+                            try {
+                                startActivity(new Intent(Settings.ACTION_WIFI_SETTINGS));
+                            } catch (Throwable ignored) {
+                            }
+                        }
+                    }
+                });
+            }
+        });
+        bootCard.addView(hotspotNow);
+
         TextView bootHint = new TextView(this);
         bootHint.setText("需要系统允许自启动；部分车机还要加电池白名单。");
         bootHint.setTextSize(11f);
         bootHint.setTextColor(0xFF6E8496);
         bootCard.addView(bootHint);
+
+        TextView navSourceTitle = new TextView(this);
+        navSourceTitle.setText("导航数据来源");
+        navSourceTitle.setTextSize(16f);
+        navSourceTitle.setTextColor(0xFF3AE2FF);
+        navSourceTitle.setPadding(0, dp(14), 0, dp(4));
+        root.addView(navSourceTitle);
+
+        android.widget.RadioGroup navSourceGroup = new android.widget.RadioGroup(this);
+        navSourceGroup.setOrientation(android.widget.RadioGroup.VERTICAL);
+        String[] navSourceLabels = new String[]{
+                "自动（先试魔改 45231，再走原版广播）",
+                "高德原版（标准广播）",
+                "猴哥魔改版高德（TCP 45231）"
+        };
+        int navSource = getSharedPreferences("carbridge", MODE_PRIVATE)
+                .getInt("navSource", 0);
+        for (int i = 0; i < navSourceLabels.length; i++) {
+            android.widget.RadioButton rb = new android.widget.RadioButton(this);
+            rb.setId(3200 + i);
+            rb.setText(navSourceLabels[i]);
+            rb.setTextColor(0xFFECF6FF);
+            rb.setTextSize(14f);
+            rb.setChecked(i == navSource);
+            final int value = i;
+            rb.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    getSharedPreferences("carbridge", MODE_PRIVATE).edit()
+                            .putInt("navSource", value).apply();
+                    Toast.makeText(MainActivity.this,
+                            value == 1 ? "已切换高德原版广播" : "已切换魔改 TCP 数据源",
+                            Toast.LENGTH_SHORT).show();
+                }
+            });
+            navSourceGroup.addView(rb);
+        }
+        root.addView(navSourceGroup);
 
         TextView permTitle = new TextView(this);
         permTitle.setText("权限与保活");

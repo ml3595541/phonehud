@@ -9,6 +9,7 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.content.SharedPreferences;
 import android.os.Build;
 import android.os.IBinder;
 import android.os.PowerManager;
@@ -16,6 +17,9 @@ import android.net.wifi.WifiManager;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
 
 /**
  * 前台服务：动态监听高德车机版广播，交给 BluetoothServer 发到手机。
@@ -40,6 +44,8 @@ public class BridgeService extends Service {
     private BroadcastReceiver receiver;
     private PowerManager.WakeLock wakeLock;
     private WifiManager.WifiLock wifiLock;
+    private HookTcpClient hookClient;
+    private SharedPreferences.OnSharedPreferenceChangeListener prefListener;
     private Handler requestHandler;
     private Runnable requestTask;
 
@@ -68,6 +74,16 @@ public class BridgeService extends Service {
         } catch (Throwable ignored) {
         }
 
+        if (getSharedPreferences("carbridge", MODE_PRIVATE)
+                .getBoolean("autoHotspot", false)) {
+            HotspotController.enable(this, new HotspotController.Callback() {
+                @Override
+                public void onResult(boolean ok, String message) {
+                    status = message;
+                    publishStatus();
+                }
+            });
+        }
         btStatus = "启动中";
         wifiStatus = "启动中";
         server = new BluetoothServer(new BluetoothServer.Listener() {
@@ -121,6 +137,7 @@ public class BridgeService extends Service {
                             + " LIMIT=" + intent.getIntExtra("LIMITED_SPEED", 0)
                             + " SPEED=" + intent.getIntExtra("CUR_SPEED", 0);
                 }
+                intent.putExtra("NAV_VENDOR", "amap");
                 // WiFi 稳定时只走 WiFi；WiFi 断开时自动回退到蓝牙
                 boolean wifiConnected = wifi != null && wifi.isConnected();
                 if (wifi != null) {
@@ -140,6 +157,18 @@ public class BridgeService extends Service {
             }
             Log.d(TAG, "receiver registered");
             startAmapRequests();
+            startHookClient();
+            prefListener = new SharedPreferences.OnSharedPreferenceChangeListener() {
+                @Override
+                public void onSharedPreferenceChanged(SharedPreferences prefs, String key) {
+                    if ("navSource".equals(key)) {
+                        stopHookClient();
+                        startHookClient();
+                    }
+                }
+            };
+            getSharedPreferences("carbridge", MODE_PRIVATE)
+                    .registerOnSharedPreferenceChangeListener(prefListener);
         } catch (Throwable t) {
             status = "注册广播失败: " + t.getClass().getSimpleName();
             Log.w(TAG, "register receiver failed", t);
@@ -181,6 +210,12 @@ public class BridgeService extends Service {
             }
             wakeLock = null;
         }
+        stopHookClient();
+        if (prefListener != null) {
+            getSharedPreferences("carbridge", MODE_PRIVATE)
+                    .unregisterOnSharedPreferenceChangeListener(prefListener);
+            prefListener = null;
+        }
         if (requestHandler != null && requestTask != null) {
             requestHandler.removeCallbacks(requestTask);
             requestHandler = null;
@@ -215,6 +250,55 @@ public class BridgeService extends Service {
     @Override
     public IBinder onBind(Intent intent) {
         return null;
+    }
+
+    private void stopHookClient() {
+        if (hookClient != null) {
+            hookClient.stop();
+            hookClient = null;
+        }
+    }
+
+    private void startHookClient() {
+        stopHookClient();
+        int source = getSharedPreferences("carbridge", MODE_PRIVATE).getInt("navSource", 0);
+        if (source == 1) {
+            return;
+        }
+        hookClient = new HookTcpClient(new HookTcpClient.Listener() {
+            @Override
+            public void onLine(String line) {
+                handleHookLine(line);
+            }
+        });
+        hookClient.start();
+    }
+
+    private void handleHookLine(String line) {
+        try {
+            JSONObject root = new JSONObject(line);
+            String type = root.optString("type", "");
+            if (!"traffic_light_schedule".equals(type)
+                    && !"traffic_light_coords".equals(type)
+                    && !"traffic_light_facility".equals(type)
+                    && !"traffic_incident".equals(type)) {
+                return;
+            }
+            Intent intent = new Intent(ACTION);
+            intent.putExtra("KEY_TYPE", 65001);
+            intent.putExtra("NAV_VENDOR", "houge");
+            intent.putExtra("HOOK_TYPE", type);
+            intent.putExtra("HOOK_JSON", line);
+            boolean wifiConnected = wifi != null && wifi.isConnected();
+            if (wifi != null) {
+                wifi.send(intent);
+            }
+            if (!wifiConnected && server != null) {
+                server.send(intent);
+            }
+        } catch (Throwable t) {
+            Log.w(TAG, "hook line: " + t.getClass().getSimpleName());
+        }
     }
 
     private void startAmapRequests() {

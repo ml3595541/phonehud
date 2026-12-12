@@ -70,10 +70,17 @@ public class HudState {
     public boolean demo = true;
     public boolean demoSpeed = true;
 
+    /** 0 自动，1 高德原版，2 猴哥魔改 */
+    public int navVendorPref = 0;
+    public boolean lightDebug = false;
+    /** 高德 10019 EXTRA_STATE=38 夜间 / 37 白天 */
+    public boolean nightMode = false;
+
     /** demo / car / none */
     public String source = "demo";
     public boolean autoMode = false;
     public boolean cruise = false;
+    public String currentRoad = "";
     public String cruiseRoad = "";
     public String exit12011Label = "";
     public int exit12011Distance = 0;

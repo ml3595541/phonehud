@@ -64,6 +64,10 @@ public class MainActivity extends Activity implements HudView.Listener {
     private static final int SRC_BT = 4;
     private static final int SRC_WIFI = 5;
     private static final int SRC_AUTO = 6;
+    private static final int SRC_HOOK = 7;
+    private static final int NAV_VENDOR_AUTO = 0;
+    private static final int NAV_VENDOR_AMAP = 1;
+    private static final int NAV_VENDOR_HOUGE = 2;
 
     private HudState state;
     private HudView hud;
@@ -73,12 +77,14 @@ public class MainActivity extends Activity implements HudView.Listener {
     private AmapLinkSource linkSource;
     private BluetoothNavSource btSource;
     private WifiNavSource wifiSource;
+    private HookTcpSource hookSource;
     private String btMac = "";
     private String wifiHost = "";
     private int wifiPort = 19800;
     private boolean pendingBtPick;
     private SharedPreferences prefs;
     private int sourceMode = SRC_DEMO;
+    private int navVendor = NAV_VENDOR_AUTO;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private long lastTick;
@@ -181,6 +187,9 @@ public class MainActivity extends Activity implements HudView.Listener {
                     .putBoolean("autoDefaultV1", true).apply();
         } else {
             sourceMode = prefs.getInt("srcMode", SRC_AUTO);
+            navVendor = prefs.getInt("navVendor", NAV_VENDOR_AUTO);
+            state.navVendorPref = navVendor;
+        state.lightDebug = prefs.getBoolean("lightDebug", false);
         }
 
         nav = new MockNavSource(state);
@@ -211,6 +220,17 @@ public class MainActivity extends Activity implements HudView.Listener {
                     maybeWakeForConnection();
                 }
                 hud.postInvalidate();
+            }
+        });
+        hookSource = new HookTcpSource(state, new HookTcpSource.Listener() {
+            @Override
+            public void onData() {
+                runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        hud.invalidate();
+                    }
+                });
             }
         });
         wifiSource = new WifiNavSource(state, new WifiNavSource.Listener() {
@@ -287,6 +307,9 @@ public class MainActivity extends Activity implements HudView.Listener {
         if (sourceMode == SRC_WIFI || sourceMode == SRC_AUTO) {
             startWifi();
         }
+        if (sourceMode == SRC_HOOK) {
+            hookSource.start();
+        }
         if (sourceMode == SRC_AUTO && btMac != null && !btMac.isEmpty()) {
             startBt();
         }
@@ -336,6 +359,9 @@ public class MainActivity extends Activity implements HudView.Listener {
         }
         if (wifiSource != null) {
             wifiSource.stop();
+        }
+        if (hookSource != null) {
+            hookSource.stop();
         }
         releaseWifiLock();
         if (gps != null) {
@@ -572,9 +598,10 @@ public class MainActivity extends Activity implements HudView.Listener {
 
         RadioGroup sourceGroup = new RadioGroup(this);
         sourceGroup.setOrientation(RadioGroup.VERTICAL);
-        final int[] sourceModes = new int[]{SRC_AUTO, SRC_DEMO, SRC_CAR, SRC_BT, SRC_WIFI, SRC_LINK, SRC_NONE};
+        final int[] sourceModes = new int[]{SRC_AUTO, SRC_HOOK, SRC_DEMO, SRC_CAR, SRC_BT, SRC_WIFI, SRC_LINK, SRC_NONE};
         String[] sourceLabels = new String[]{
                 "自动（WiFi + 蓝牙）",
+                "本机猴哥魔改高德（直连 45231）",
                 "演示数据（无需高德）",
                 "车机版广播（同机高德）",
                 "蓝牙车机（车机版采集）",
@@ -628,6 +655,67 @@ public class MainActivity extends Activity implements HudView.Listener {
                 applySource();
             }
         });
+
+        TextView navVendorTitle = new TextView(this);
+        navVendorTitle.setText("导航数据来源");
+        navVendorTitle.setTextColor(0xFF3AE2FF);
+        navVendorTitle.setTextSize(14f);
+        navVendorTitle.setPadding(0, dp(12), 0, dp(2));
+        box.addView(navVendorTitle);
+
+        RadioGroup navVendorGroup = new RadioGroup(this);
+        navVendorGroup.setOrientation(RadioGroup.VERTICAL);
+        final int[] navVendors = new int[]{
+                NAV_VENDOR_AUTO, NAV_VENDOR_AMAP, NAV_VENDOR_HOUGE
+        };
+        String[] navVendorLabels = new String[]{
+                "自动识别（原版/魔改都接）",
+                "高德原版",
+                "猴哥魔改版高德"
+        };
+        for (int i = 0; i < navVendorLabels.length; i++) {
+            RadioButton rb = new RadioButton(this);
+            rb.setId(3100 + i);
+            rb.setText(navVendorLabels[i]);
+            rb.setTextColor(0xFFECF6FF);
+            rb.setTextSize(15f);
+            navVendorGroup.addView(rb);
+        }
+        int navChecked = 0;
+        for (int i = 0; i < navVendors.length; i++) {
+            if (navVendors[i] == navVendor) {
+                navChecked = i;
+            }
+        }
+        ((RadioButton) navVendorGroup.getChildAt(navChecked)).setChecked(true);
+        navVendorGroup.setOnCheckedChangeListener(new RadioGroup.OnCheckedChangeListener() {
+            @Override
+            public void onCheckedChanged(RadioGroup group, int checkedId) {
+                int index = checkedId - 3100;
+                if (index < 0 || index >= navVendors.length) {
+                    return;
+                }
+                navVendor = navVendors[index];
+                state.navVendorPref = navVendor;
+                prefs.edit().putInt("navVendor", navVendor).apply();
+            }
+        });
+        box.addView(navVendorGroup);
+
+        CheckBox lightDebug = new CheckBox(this);
+        lightDebug.setText("显示红绿灯原始数据（调试）");
+        lightDebug.setTextColor(0xFFECF6FF);
+        lightDebug.setTextSize(14f);
+        lightDebug.setChecked(state.lightDebug);
+        lightDebug.setOnCheckedChangeListener(new android.widget.CompoundButton.OnCheckedChangeListener() {
+            @Override
+            public void onCheckedChanged(android.widget.CompoundButton buttonView, boolean isChecked) {
+                state.lightDebug = isChecked;
+                prefs.edit().putBoolean("lightDebug", isChecked).apply();
+                hud.invalidate();
+            }
+        });
+        box.addView(lightDebug);
 
         CheckBox demoSpeed = new CheckBox(this);
         demoSpeed.setText("无 GPS 时演示车速");
@@ -955,6 +1043,9 @@ public class MainActivity extends Activity implements HudView.Listener {
             if (btMac != null && !btMac.isEmpty()) {
                 startBt();
             }
+        } else if (sourceMode == SRC_HOOK) {
+            state.source = "hook";
+            hookSource.start();
         } else if (sourceMode == SRC_DEMO) {
             state.source = "demo";
             state.limitKnown = true;
