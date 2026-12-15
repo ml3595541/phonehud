@@ -287,14 +287,20 @@ final class BridgeFrameParser {
         }
     }
 
+    static void parseNavStateFromIntent(android.content.Intent intent, HudState state) {
+        try {
+            JSONObject ex = new JSONObject();
+            ex.put("EXTRA_STATE", intent.getIntExtra("EXTRA_STATE", -1));
+            parseNavState(ex, state);
+        } catch (Throwable ignored) {
+        }
+    }
+
     private static void parseNavState(JSONObject ex, HudState state) {
         int st = getInt(ex, "EXTRA_STATE");
-        if (st == 37) {
-            state.nightMode = false;
-            return;
-        }
-        if (st == 38) {
-            state.nightMode = true;
+        if (st == 37 || st == 38) {
+            state.lastDayNightMs = android.os.SystemClock.elapsedRealtime();
+            state.nightMode = (st == 38);
             return;
         }
         if (st == 9 || st == 25) {

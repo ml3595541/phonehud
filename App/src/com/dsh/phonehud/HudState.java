@@ -78,6 +78,8 @@ public class HudState {
     public int lightOffsetSec = 0;
     /** 高德 10019 EXTRA_STATE=38 夜间 / 37 白天 */
     public boolean nightMode = false;
+    /** 最近一次 10019 昼夜帧时间（elapsedRealtime） */
+    public long lastDayNightMs = 0L;
     /** 最近一次 60021/巡航帧时间，用于防止巡航/导航来回闪 */
     public long lastCruiseFrameMs = 0L;
     /** 进入过巡航后，至少保持到该时间，避免 10001 单帧切回导航 */

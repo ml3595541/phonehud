@@ -118,6 +118,10 @@ public class MainActivity extends Activity implements HudView.Listener {
                         && SystemClock.elapsedRealtime() - state.lastCarSpeedMs < 10000L;
                 if (carOk) {
                     state.speedKmh = state.carSpeedKmh;
+                } else if (!state.cruise) {
+                    // 等待数据/导航阶段：车机暂未发速度时用 GPS 兜底，
+                    // 车机一旦发速度立即优先使用车机。
+                    state.speedKmh = state.gpsSpeedKmh;
                 } else if (carLinkConnected()) {
                     state.speedKmh = 0f;
                 } else {
@@ -147,6 +151,13 @@ public class MainActivity extends Activity implements HudView.Listener {
             Calendar cal = Calendar.getInstance();
             state.clock = String.format(Locale.US, "%02d:%02d",
                     cal.get(Calendar.HOUR_OF_DAY), cal.get(Calendar.MINUTE));
+
+            // 没有收到车机 10019 时，按手机本地时间兜底；收到后 5 分钟内以车机为准。
+            if (state.lastDayNightMs == 0L
+                    || SystemClock.elapsedRealtime() - state.lastDayNightMs > 300000L) {
+                int hour = cal.get(Calendar.HOUR_OF_DAY);
+                state.nightMode = hour >= 18 || hour < 6;
+            }
 
             if (sourceMode == SRC_CAR && state.navLinked
                     && SystemClock.elapsedRealtime() - state.lastCarFrameMs > 20000L) {
@@ -868,7 +879,10 @@ public class MainActivity extends Activity implements HudView.Listener {
                 + " SPEED=" + Math.round(state.speedKmh)
                 + " GPS=" + Math.round(state.gpsSpeedKmh)
                 + " CAR_MS=" + (state.lastCarSpeedMs > 0
-                    ? (SystemClock.elapsedRealtime() - state.lastCarSpeedMs) : -1));
+                    ? (SystemClock.elapsedRealtime() - state.lastCarSpeedMs) : -1)
+                + " NIGHT=" + (state.nightMode ? 1 : 0)
+                + " DN_MS=" + (state.lastDayNightMs > 0
+                    ? (SystemClock.elapsedRealtime() - state.lastDayNightMs) : -1));
         note.setTextColor(0xFF7E94A8);
         note.setTextSize(13f);
         note.setPadding(0, dp(12), 0, 0);

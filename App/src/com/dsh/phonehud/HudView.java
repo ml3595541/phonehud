@@ -1763,7 +1763,10 @@ public class HudView extends View {
             }
             // 倒计时归零后本地显示黄灯“注意”，等高德下一帧，不直接消失
             int displayState = light.state;
-            if ((light.state == 2 || light.state == 3) && shownSeconds <= 0) {
+            if (light.state == 2 && shownSeconds <= 0) {
+                // 红灯结束后直接转绿，不显示黄灯
+                displayState = 3;
+            } else if (light.state == 3 && shownSeconds <= 0) {
                 displayState = 4;
             }
             float x = x0 + i * (w + gap);
