@@ -14,6 +14,7 @@ public class HudState {
     public long lastCarSpeedMs = 0L;
     public long lastNonZeroCarSpeedMs = 0L;
     public boolean carSpeedValid = false;
+    public float carSpeedKmh = 0f;
     public int cameraDistM = 0;
     public long lastCameraMs = 0L;
     public int cameraSpeedKmh = 0;
@@ -44,7 +45,7 @@ public class HudState {
         }
     }
 
-    public final java.util.List<Lane> lanes = new java.util.ArrayList<>();
+    public final java.util.List<Lane> lanes = new java.util.concurrent.CopyOnWriteArrayList<>();
     public long lastLaneMs = 0L;
     public int laneFrames = 0;
     public String lastLaneData = "";
@@ -61,7 +62,7 @@ public class HudState {
         }
     }
 
-    public final java.util.List<TmcSegment> tmcSegments = new java.util.ArrayList<>();
+    public final java.util.List<TmcSegment> tmcSegments = new java.util.concurrent.CopyOnWriteArrayList<>();
     public float remainKm = 5.2f;
     public int etaMin = 12;
 
@@ -73,8 +74,18 @@ public class HudState {
     /** 0 自动，1 高德原版，2 猴哥魔改 */
     public int navVendorPref = 0;
     public boolean lightDebug = false;
+    /** 红绿灯显示补偿，正数增加显示秒数，负数减少 */
+    public int lightOffsetSec = 0;
     /** 高德 10019 EXTRA_STATE=38 夜间 / 37 白天 */
     public boolean nightMode = false;
+    /** 最近一次 60021/巡航帧时间，用于防止巡航/导航来回闪 */
+    public long lastCruiseFrameMs = 0L;
+    /** 进入过巡航后，至少保持到该时间，避免 10001 单帧切回导航 */
+    public long cruiseHoldUntilMs = 0L;
+    /** 最近一次 10001 导航帧时间，防止 60021 的旧车速覆盖 */
+    public long lastNavFrameMs = 0L;
+    /** 收到导航结束帧后的等待时间，避免等待页和巡航页闪烁 */
+    public long navEndPendingMs = 0L;
 
     /** demo / car / none */
     public String source = "demo";
@@ -115,7 +126,7 @@ public class HudState {
         }
     }
 
-    public final java.util.List<LightPhase> lights = new java.util.ArrayList<>();
+    public final java.util.List<LightPhase> lights = new java.util.concurrent.CopyOnWriteArrayList<>();
     public long lastLightMs = 0L;
     public String lastLightRaw = "";
     public int lightFrames = 0;

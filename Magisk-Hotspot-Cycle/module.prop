@@ -1,0 +1,6 @@
+id=hotspot_autostart
+name=开机自动热点
+version=1.8.0
+versionCode=10800
+author=缥缈
+description=开机后自动启动 Wi-Fi SoftAP；SSID SnownyCC，固定 5G 信道 36，启动成功后再关开一次，强制 SSID 重新广播。基于缥缈 1.3.0。

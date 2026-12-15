@@ -88,7 +88,7 @@ public class MainActivity extends Activity implements HudView.Listener {
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private long lastTick;
-    private long tripStart;
+    private long tripStartElapsed;
     private float tripMeters;
     private boolean gpsRunning;
     private boolean batteryRegistered;
@@ -110,6 +110,21 @@ public class MainActivity extends Activity implements HudView.Listener {
             float dt = Math.min(0.25f, (now - lastTick) / 1000f);
             lastTick = now;
 
+            // 车机已连接：只用车机速度，没有数据时显示 0；
+            // 车机完全没连接：才临时使用 GPS 速度。
+            if (sourceMode != SRC_DEMO && sourceMode != SRC_NONE
+                    && sourceMode != SRC_LINK) {
+                boolean carOk = state.carSpeedValid
+                        && SystemClock.elapsedRealtime() - state.lastCarSpeedMs < 10000L;
+                if (carOk) {
+                    state.speedKmh = state.carSpeedKmh;
+                } else if (carLinkConnected()) {
+                    state.speedKmh = 0f;
+                } else {
+                    state.speedKmh = state.gpsSpeedKmh;
+                }
+            }
+
             long noFixMs = now - state.lastGpsMs;
             // 演示车速只在“演示数据”模式生效；车机/蓝牙/WiFi/Link 等真实来源等待数据时
             // 不能自己编一个速度出来，否则 HUD 会一直跳。
@@ -123,7 +138,11 @@ public class MainActivity extends Activity implements HudView.Listener {
             nav.tick(dt, state.speedKmh);
             tripMeters += Math.max(0f, state.speedKmh) / 3.6f * dt;
             state.tripKm = tripMeters / 1000f;
-            state.tripTime = formatDuration(now - tripStart);
+            if (tripStartElapsed == 0L) {
+                tripStartElapsed = SystemClock.elapsedRealtime();
+            }
+            state.tripTime = formatDuration(
+                    SystemClock.elapsedRealtime() - tripStartElapsed);
 
             Calendar cal = Calendar.getInstance();
             state.clock = String.format(Locale.US, "%02d:%02d",
@@ -176,6 +195,7 @@ public class MainActivity extends Activity implements HudView.Listener {
         super.onCreate(savedInstanceState);
 
         prefs = getSharedPreferences("hud", MODE_PRIVATE);
+        logLifecycle("onCreate");
         dpm = (DevicePolicyManager) getSystemService(DEVICE_POLICY_SERVICE);
         screenAdmin = new ComponentName(this, ScreenAdminReceiver.class);
         state = new HudState();
@@ -189,7 +209,15 @@ public class MainActivity extends Activity implements HudView.Listener {
             sourceMode = prefs.getInt("srcMode", SRC_AUTO);
             navVendor = prefs.getInt("navVendor", NAV_VENDOR_AUTO);
             state.navVendorPref = navVendor;
+        }
+
         state.lightDebug = prefs.getBoolean("lightDebug", false);
+        if (!prefs.getBoolean("lightOffsetDefaultV3", false)) {
+            state.lightOffsetSec = -3;
+            prefs.edit().putInt("lightOffset", -3)
+                    .putBoolean("lightOffsetDefaultV3", true).apply();
+        } else {
+            state.lightOffsetSec = prefs.getInt("lightOffset", -3);
         }
 
         nav = new MockNavSource(state);
@@ -269,7 +297,7 @@ public class MainActivity extends Activity implements HudView.Listener {
         }
         window.setAttributes(lp);
 
-        tripStart = System.currentTimeMillis();
+        tripStartElapsed = SystemClock.elapsedRealtime();
 
         if (!prefs.getBoolean("hint", false)) {
             prefs.edit().putBoolean("hint", true).apply();
@@ -282,6 +310,7 @@ public class MainActivity extends Activity implements HudView.Listener {
     @Override
     protected void onResume() {
         super.onResume();
+        logLifecycle("onResume");
         hideSystemUi();
         lastTick = 0L;
         handler.removeCallbacks(ticker);
@@ -326,6 +355,7 @@ public class MainActivity extends Activity implements HudView.Listener {
     @Override
     protected void onPause() {
         super.onPause();
+        logLifecycle("onPause");
         handler.removeCallbacks(ticker);
         if (carSource != null) {
             carSource.stop();
@@ -464,6 +494,23 @@ public class MainActivity extends Activity implements HudView.Listener {
         }
     }
 
+    private boolean carLinkConnected() {
+        switch (sourceMode) {
+            case SRC_BT:
+                return state.btConnected;
+            case SRC_WIFI:
+                return state.wifiConnected;
+            case SRC_AUTO:
+                return state.wifiConnected || state.btConnected;
+            case SRC_CAR:
+            case SRC_HOOK:
+                // 同机高德/本机魔改没有独立连接状态，用是否已收到导航帧判断
+                return state.navLinked;
+            default:
+                return false;
+        }
+    }
+
     private void startGps() {
         if (gpsRunning) {
             return;
@@ -472,15 +519,7 @@ public class MainActivity extends Activity implements HudView.Listener {
             @Override
             public void onSpeed(float kmh, int sats, int satsUsed, boolean fix) {
                 state.gpsSpeedKmh = kmh;
-                boolean carSpeed = (sourceMode == SRC_CAR || sourceMode == SRC_BT
-                        || sourceMode == SRC_WIFI || sourceMode == SRC_AUTO)
-                        && state.carSpeedValid
-                        && SystemClock.elapsedRealtime() - state.lastCarSpeedMs < 3000L;
-                boolean linkSpeed = sourceMode == SRC_LINK && state.linkSpeedValid
-                        && SystemClock.elapsedRealtime() - state.lastLinkSpeedMs < 3000L;
-                if (!carSpeed && !linkSpeed) {
-                    state.speedKmh = kmh;
-                }
+                // GPS 速度只保留在调试字段，不再写入显示速度
                 state.sats = sats;
                 state.satsUsed = satsUsed;
                 state.gpsOn = fix;
@@ -719,6 +758,30 @@ public class MainActivity extends Activity implements HudView.Listener {
         });
         box.addView(lightDebug);
 
+        TextView lightOffsetLabel = new TextView(this);
+        lightOffsetLabel.setTextColor(0xFFECF6FF);
+        lightOffsetLabel.setTextSize(14f);
+        lightOffsetLabel.setText("红绿灯补偿：" + signedSeconds(state.lightOffsetSec));
+        box.addView(lightOffsetLabel);
+
+        android.widget.SeekBar lightOffsetBar = new android.widget.SeekBar(this);
+        lightOffsetBar.setMax(20);
+        lightOffsetBar.setProgress(state.lightOffsetSec + 10);
+        lightOffsetBar.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener() {
+            @Override
+            public void onProgressChanged(android.widget.SeekBar seekBar, int progress, boolean fromUser) {
+                int value = progress - 10;
+                state.lightOffsetSec = value;
+                prefs.edit().putInt("lightOffset", value).apply();
+                lightOffsetLabel.setText("红绿灯补偿：" + signedSeconds(value));
+                hud.invalidate();
+            }
+
+            @Override public void onStartTrackingTouch(android.widget.SeekBar seekBar) { }
+            @Override public void onStopTrackingTouch(android.widget.SeekBar seekBar) { }
+        });
+        box.addView(lightOffsetBar);
+
         CheckBox demoSpeed = new CheckBox(this);
         demoSpeed.setText("无 GPS 时演示车速");
         demoSpeed.setTextColor(0xFFECF6FF);
@@ -759,6 +822,15 @@ public class MainActivity extends Activity implements HudView.Listener {
             }
         });
 
+        Button crashLog = new Button(this);
+        crashLog.setText("崩溃 / 闪退日志");
+        crashLog.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                showCrashLog();
+            }
+        });
+
         Button next = new Button(this);
         next.setText("下一个路口（调试）");
         next.setOnClickListener(new View.OnClickListener() {
@@ -781,7 +853,11 @@ public class MainActivity extends Activity implements HudView.Listener {
                 + " N=" + state.lights.size()
                 + " LIGHT_N=" + state.lightFrames
                 + " LIGHT_DATA=" + state.lastLightData
-                + " LIMIT=" + (state.limitKnown ? state.limit : "无"));
+                + " LIMIT=" + (state.limitKnown ? state.limit : "无")
+                + " SPEED=" + Math.round(state.speedKmh)
+                + " GPS=" + Math.round(state.gpsSpeedKmh)
+                + " CAR_MS=" + (state.lastCarSpeedMs > 0
+                    ? (SystemClock.elapsedRealtime() - state.lastCarSpeedMs) : -1));
         note.setTextColor(0xFF7E94A8);
         note.setTextSize(13f);
         note.setPadding(0, dp(12), 0, 0);
@@ -993,6 +1069,75 @@ public class MainActivity extends Activity implements HudView.Listener {
             window.setLayout(WindowManager.LayoutParams.MATCH_PARENT,
                     WindowManager.LayoutParams.MATCH_PARENT);
         }
+    }
+
+    private void logLifecycle(String event) {
+        try {
+            java.io.File dir = getExternalFilesDir(null);
+            if (dir == null) return;
+            java.io.File file = new java.io.File(dir, "lifecycle.txt");
+            if (file.length() > 64 * 1024) file.delete();
+            java.io.FileWriter out = new java.io.FileWriter(file, true);
+            out.write(new java.text.SimpleDateFormat("MM-dd HH:mm:ss",
+                    java.util.Locale.US).format(new java.util.Date()) + " " + event + "\n");
+            out.close();
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private void showCrashLog() {
+        StringBuilder text = new StringBuilder();
+        try {
+            java.io.File dir = getExternalFilesDir(null);
+            if (dir != null) {
+                java.io.File crash = new java.io.File(dir, "crash.txt");
+                java.io.File life = new java.io.File(dir, "lifecycle.txt");
+                if (crash.exists()) {
+                    text.append("==== crash.txt ====\n");
+                    text.append(readText(crash, 12000));
+                }
+                if (life.exists()) {
+                    text.append("\n==== lifecycle.txt ====\n");
+                    text.append(readText(life, 4000));
+                }
+            }
+        } catch (Throwable t) {
+            text.append(t);
+        }
+        if (text.length() == 0) {
+            text.append("暂无崩溃日志。\n如果只是被系统杀进程，crash.txt 不会产生，需要看 lifecycle.txt。");
+        }
+        final String logText = text.toString();
+        new AlertDialog.Builder(this)
+                .setTitle("崩溃 / 闪退日志")
+                .setMessage(logText)
+                .setPositiveButton("关闭", null)
+                .setNeutralButton("分享日志", new android.content.DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(android.content.DialogInterface dialog, int which) {
+                        try {
+                            Intent share = new Intent(Intent.ACTION_SEND);
+                            share.setType("text/plain");
+                            share.putExtra(Intent.EXTRA_SUBJECT, "PhoneHUD 崩溃日志");
+                            share.putExtra(Intent.EXTRA_TEXT, logText);
+                            startActivity(Intent.createChooser(share, "分享日志"));
+                        } catch (Throwable ignored) {
+                        }
+                    }
+                })
+                .show();
+    }
+
+    private static String readText(java.io.File file, int max) throws java.io.IOException {
+        java.io.BufferedReader reader = new java.io.BufferedReader(
+                new java.io.FileReader(file));
+        StringBuilder sb = new StringBuilder();
+        String line;
+        while ((line = reader.readLine()) != null && sb.length() < max) {
+            sb.append(line).append('\n');
+        }
+        reader.close();
+        return sb.toString();
     }
 
     private void applySource() {
@@ -1407,5 +1552,8 @@ public class MainActivity extends Activity implements HudView.Listener {
             return String.format(Locale.US, "%d:%02d:%02d", h, m, s);
         }
         return String.format(Locale.US, "%02d:%02d", m, s);
+    }
+    private static String signedSeconds(int value) {
+        return value > 0 ? "+" + value + " 秒" : (value + " 秒");
     }
 }

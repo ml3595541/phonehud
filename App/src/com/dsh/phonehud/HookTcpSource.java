@@ -68,6 +68,10 @@ final class HookTcpSource {
                     if (line.trim().isEmpty()) {
                         continue;
                     }
+                    // 防止异常超长行导致 JSON 解析 OOM
+                    if (line.length() > 65536) {
+                        continue;
+                    }
                     BridgeFrameParser.parseHookLine(line, state);
                     if (listener != null) {
                         listener.onData();

@@ -74,7 +74,16 @@ final class BridgeFrameParser {
             String exitDir = getString(ex, "EXIT_DIRECTION_INFO");
             state.lastExitName = exitName;
             state.lastExitDir = exitDir;
-            state.cruise = icon == 0;
+            state.navEndPendingMs = 0L;
+            long now = android.os.SystemClock.elapsedRealtime();
+            state.lastNavFrameMs = now;
+            if (icon == 0) {
+                state.cruise = true;
+                state.lastCruiseFrameMs = now;
+                state.cruiseHoldUntilMs = now + 10000L;
+            } else if (now > state.cruiseHoldUntilMs) {
+                state.cruise = false;
+            }
             boolean exit = !exitName.isEmpty() || !exitDir.isEmpty();
             boolean exitLeft = exitDir.contains("左")
                     || exitDir.toLowerCase().contains("left");
@@ -163,22 +172,42 @@ final class BridgeFrameParser {
         }
         long now = android.os.SystemClock.elapsedRealtime();
         if (speed > 0) {
-            state.speedKmh = speed;
+            state.carSpeedKmh = speed;
             state.carSpeedValid = true;
             state.lastCarSpeedMs = now;
             state.lastNonZeroCarSpeedMs = now;
-        } else if (now - state.lastNonZeroCarSpeedMs > 3000L) {
-            state.speedKmh = 0f;
+        } else if (now - state.lastNonZeroCarSpeedMs > 5000L) {
+            state.carSpeedKmh = 0f;
             state.carSpeedValid = true;
             state.lastCarSpeedMs = now;
         }
     }
 
     private static void parseCruise(JSONObject ex, HudState state) {
+        long now = android.os.SystemClock.elapsedRealtime();
+        int navIcon = state.lastNewIcon != 0 ? state.lastNewIcon : state.lastIcon;
+        boolean navigationRecently = state.lastNavFrameMs > 0L
+                && now - state.lastNavFrameMs < 3000L;
+        boolean inCruiseNow = state.cruise
+                || (navigationRecently && navIcon == 0);
+        // 60021 在等待数据/普通导航时也可能返回。
+        // 未真正进入巡航前只更新车机速度，不切换等待页/巡航页。
+        if (!inCruiseNow) {
+            if (!navigationRecently) {
+                updateCarSpeed(ex, state);
+            }
+            return;
+        }
         state.cruise = true;
         state.navLinked = true;
         state.demo = false;
-        updateCarSpeed(ex, state);
+        state.lastCruiseFrameMs = now;
+        state.cruiseHoldUntilMs = now + 10000L;
+        state.navEndPendingMs = 0L;
+        // 10001 是最新导航帧时，60021 里的旧 CUR_SPEED 不要覆盖，避免速度跳变
+        if (android.os.SystemClock.elapsedRealtime() - state.lastNavFrameMs > 2500L) {
+            updateCarSpeed(ex, state);
+        }
         String road = getString(ex, "CUR_ROAD_NAME");
         if (road.isEmpty()) {
             road = getString(ex, "ROAD_NAME");
@@ -269,16 +298,20 @@ final class BridgeFrameParser {
             return;
         }
         if (st == 9 || st == 25) {
-            state.navLinked = false;
-            state.cruise = false;
-            state.lanes.clear();
-            state.lastLaneMs = 0L;
+            // 不立即清空：先挂起 2 秒，期间收到新帧就不闪等待页
+            state.navEndPendingMs = android.os.SystemClock.elapsedRealtime();
         } else if (st == 8) {
+            state.navEndPendingMs = 0L;
             state.navLinked = true;
             state.cruise = false;
+            state.cruiseHoldUntilMs = 0L;
         } else if (st == 24) {
+            long now = android.os.SystemClock.elapsedRealtime();
+            state.navEndPendingMs = 0L;
             state.navLinked = true;
             state.cruise = true;
+            state.lastCruiseFrameMs = now;
+            state.cruiseHoldUntilMs = now + 10000L;
         }
     }
 
@@ -532,6 +565,10 @@ final class BridgeFrameParser {
                 raw = raw.substring(0, 500) + "...";
             }
             state.lastLightData = raw;
+            java.util.List<HudState.LightPhase> oldLights =
+                    new java.util.ArrayList<>(state.lights);
+            boolean clear = "true".equalsIgnoreCase(
+                    String.valueOf(ex.opt("clearLights")));
             state.lights.clear();
             JSONArray array = asArray(ex.opt("lightsData"));
             if (array != null && array.length() > 0) {
@@ -546,7 +583,12 @@ final class BridgeFrameParser {
                 addLight(state, ex, false);
             }
             if (state.lights.isEmpty()) {
-                state.lastLightMs = 0L;
+                if (!clear && !oldLights.isEmpty()) {
+                    // 变灯瞬间高德会发空帧/status=-1：保留上一灯，等下一帧
+                    state.lights.addAll(oldLights);
+                } else {
+                    state.lastLightMs = 0L;
+                }
             } else {
                 state.lastLightMs = android.os.SystemClock.elapsedRealtime();
             }
@@ -770,6 +812,13 @@ final class BridgeFrameParser {
     }
 
     private static JSONArray asArray(Object value) {
+        return asArray(value, 0);
+    }
+
+    private static JSONArray asArray(Object value, int depth) {
+        if (depth > 2) {
+            return null;
+        }
         try {
             if (value instanceof JSONArray) {
                 return (JSONArray) value;
@@ -799,8 +848,13 @@ final class BridgeFrameParser {
                 if (parsed instanceof JSONArray) {
                     return (JSONArray) parsed;
                 }
+                // 只有解析结果仍是带结构的字符串才递归，避免 "foo" 自递归
                 if (parsed instanceof String) {
-                    return asArray(parsed);
+                    String nested = ((String) parsed).trim();
+                    if (!nested.equals(text)
+                            && (nested.startsWith("[") || nested.startsWith("{"))) {
+                        return asArray(nested, depth + 1);
+                    }
                 }
             }
         } catch (Throwable ignored) {

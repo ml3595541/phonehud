@@ -109,6 +109,7 @@ public class HudView extends View {
             canvas.scale(-1f, 1f);
         }
 
+        applyPendingNavEnd();
         drawBackground(canvas);
         drawTopBar(canvas);
         if (state.cruise && state.navLinked) {
@@ -179,6 +180,19 @@ public class HudView extends View {
     }
 
     // ---------------------------------------------------------------- scene
+
+    private void applyPendingNavEnd() {
+        if (state.navEndPendingMs <= 0L) {
+            return;
+        }
+        if (android.os.SystemClock.elapsedRealtime() - state.navEndPendingMs >= 2000L) {
+            state.navEndPendingMs = 0L;
+            state.navLinked = false;
+            state.cruise = false;
+            state.lanes.clear();
+            state.lastLaneMs = 0L;
+        }
+    }
 
     private void drawNightDim(Canvas c) {
         if (!state.nightMode) {
@@ -672,7 +686,8 @@ public class HudView extends View {
     }
 
     private void drawCruiseLanes(Canvas c) {
-        int n = state.lanes.size();
+        java.util.List<HudState.Lane> lanes = new java.util.ArrayList<>(state.lanes);
+        int n = lanes.size();
         if (n == 0) {
             return;
         }
@@ -682,14 +697,14 @@ public class HudView extends View {
         float arrowLength = n <= 3 ? 440f : (n <= 5 ? 420f : (n == 6 ? 380f : 340f));
         float center = (x0 + x1) / 2f;
         boolean anyAdvised = false;
-        for (HudState.Lane lane : state.lanes) {
+        for (HudState.Lane lane : lanes) {
             if (lane.advised) {
                 anyAdvised = true;
                 break;
             }
         }
         for (int i = 0; i < n; i++) {
-            HudState.Lane lane = state.lanes.get(i);
+            HudState.Lane lane = lanes.get(i);
             float cx = center + (i - (n - 1) / 2f) * spacing;
             int color;
             if (!lane.enabled) {
@@ -1616,8 +1631,8 @@ public class HudView extends View {
         pFill.setColor(0xFF0F151D);
         c.drawRoundRect(rect, 8f, 8f, pFill);
 
-        List<HudState.TmcSegment> segments = state.tmcSegments;
-        if (segments != null && !segments.isEmpty()) {
+        List<HudState.TmcSegment> segments = new java.util.ArrayList<>(state.tmcSegments);
+        if (!segments.isEmpty()) {
             float totalKm = 0f;
             for (HudState.TmcSegment segment : segments) {
                 totalKm += segment.km;
@@ -1687,7 +1702,7 @@ public class HudView extends View {
         pFill.setColor(0xFF0F151D);
         c.drawRoundRect(rect, 8f, 8f, pFill);
 
-        List<HudState.TmcSegment> segments = state.tmcSegments;
+        List<HudState.TmcSegment> segments = new java.util.ArrayList<>(state.tmcSegments);
         if (segments != null && !segments.isEmpty()) {
             float totalKm = 0f;
             for (HudState.TmcSegment segment : segments) {
@@ -1726,11 +1741,12 @@ public class HudView extends View {
     }
 
     private void drawLights(Canvas c) {
-        if (state.lights.isEmpty()
+        java.util.List<HudState.LightPhase> lights = new java.util.ArrayList<>(state.lights);
+        if (lights.isEmpty()
                 || android.os.SystemClock.elapsedRealtime() - state.lastLightMs > 30000L) {
             return;
         }
-        int n = Math.min(5, state.lights.size());
+        int n = Math.min(5, lights.size());
         float w = n <= 3 ? 164f : (n == 4 ? 150f : 132f);
         float h = 190f;
         float gap = n <= 3 ? 10f : 8f;
@@ -1739,16 +1755,21 @@ public class HudView extends View {
         float x0 = 1299f - total / 2f;
 
         for (int i = 0; i < n; i++) {
-            HudState.LightPhase light = state.lights.get(i);
+            HudState.LightPhase light = lights.get(i);
             long lightAge = android.os.SystemClock.elapsedRealtime() - state.lastLightMs;
-            int shownSeconds = light.seconds;
+            int shownSeconds = Math.max(0, light.seconds + state.lightOffsetSec);
             if (shownSeconds > 0) {
                 shownSeconds = Math.max(0, shownSeconds - (int) (lightAge / 1000L));
+            }
+            // 倒计时归零后本地显示黄灯“注意”，等高德下一帧，不直接消失
+            int displayState = light.state;
+            if ((light.state == 2 || light.state == 3) && shownSeconds <= 0) {
+                displayState = 4;
             }
             float x = x0 + i * (w + gap);
             int left;
             int right;
-            switch (light.state) {
+            switch (displayState) {
                 case 2:
                     left = 0xFF6B1214;
                     right = 0xFFFF5A4E;
@@ -1767,7 +1788,7 @@ public class HudView extends View {
                     break;
             }
             // 绿灯最后 5 秒闪、黄灯一直闪、红灯最后 5 秒闪
-            boolean shouldBlink = light.state == 4
+            boolean shouldBlink = displayState == 4
                     || (shownSeconds > 0 && shownSeconds <= 5);
             long period = 300L;
             boolean dim = shouldBlink
@@ -1787,7 +1808,7 @@ public class HudView extends View {
 
             float cx = x + w / 2f;
             drawCardArrow(c, cx, y + 56f, light.kind);
-            boolean caution = light.state == 4;
+            boolean caution = displayState == 4;
             String text = caution && shownSeconds <= 0
                     ? "注意" : String.valueOf(shownSeconds);
             float textSize = text.length() > 2 ? (caution ? 52f : 62f) : 76f;
