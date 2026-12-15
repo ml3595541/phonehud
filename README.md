@@ -174,10 +174,10 @@ Release 里附带最新魔改包：
 从 [Releases](https://github.com/ml3595541/phonehud/releases/tag/v3.3.3) 下载：
 
 - [PhoneHUD-3.3.3.apk](https://github.com/ml3595541/phonehud/releases/download/v3.3.3/PhoneHUD-3.3.3.apk) → 手机
-- [CarBridge-3.0.3.apk](https://github.com/ml3595541/phonehud/releases/download/v3.3.2/CarBridge-3.0.3.apk) → 车机
+- [CarBridge-3.0.3.apk](https://github.com/ml3595541/phonehud/releases/download/v3.3.3/CarBridge-3.0.3.apk) → 车机
 - [正式版打包下载](https://github.com/ml3595541/phonehud/releases/download/v3.3.3/PhoneHUD-3.3.3-official.zip)（两个 APK + 使用说明 + 热点模块）
 - [高德车机版9.5红绿灯巡航v3版](https://github.com/ml3595541/phonehud/releases/download/v3.0.0/Amap-9.5-CruiseLights-v3.apk)（巡航红绿灯多方向，需卸载原猴哥包）
-- [热点模块 PhoneHUD-Hotspot-WorkingCycle](https://github.com/ml3595541/phonehud/releases/download/v3.3.2/PhoneHUD-Hotspot-WorkingCycle.zip)（Magisk，开机自动热点；SSID `SnownyCC`，密码 `28542874`）
+- [热点模块 PhoneHUD-Hotspot-WorkingCycle](https://github.com/ml3595541/phonehud/releases/download/v3.3.3/PhoneHUD-Hotspot-WorkingCycle.zip)（Magisk，开机自动热点；SSID `SnownyCC`，密码 `28542874`）
 
 或：
 
