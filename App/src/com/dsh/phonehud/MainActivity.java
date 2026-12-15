@@ -616,6 +616,17 @@ public class MainActivity extends Activity implements HudView.Listener {
         header.addView(pageTitle);
         box.addView(header);
 
+        Button crashTop = new Button(this);
+        crashTop.setText("崩溃 / 闪退日志（点此查看/分享）");
+        crashTop.setTextColor(0xFFECF6FF);
+        crashTop.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                showCrashLog();
+            }
+        });
+        box.addView(crashTop);
+
         TextView sectionDisplay = new TextView(this);
         sectionDisplay.setText("显示与数据源");
         sectionDisplay.setTextColor(0xFF3AE2FF);
