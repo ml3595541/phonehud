@@ -366,12 +366,27 @@ public class HudView extends View {
         float x1 = 970f;
         float y0 = 748f;
         float y1 = 776f;
-        boolean over = cameraAlert()
-                || (state.limitKnown && state.speedKmh > state.limit);
-        int trackColor = over ? 0xFF2A1014 : 0xFF07141E;
-        int edgeColor = over ? 0xFFFF4A42 : 0xFF3AE2FF;
+        float maxRpm = rpmMax();
+        float rpm = obdFresh() ? Math.max(0f, state.obdRpm) : 0f;
+        float frac = Math.max(0f, Math.min(1f, rpm / maxRpm));
+        int zoneColor;
+        int zoneLight;
+        int zoneDark;
+        if (frac < 0.5f) {
+            zoneDark = 0xFF063B2C;
+            zoneColor = 0xFF22D67A;
+            zoneLight = 0xFF9BFFD0;
+        } else if (frac < 0.75f) {
+            zoneDark = 0xFF4A3A06;
+            zoneColor = 0xFFFFC02E;
+            zoneLight = 0xFFFFE7A0;
+        } else {
+            zoneDark = 0xFF4A1014;
+            zoneColor = 0xFFFF4A42;
+            zoneLight = 0xFFFFA39A;
+        }
 
-        // 刻度：每 1000 RPM 一格，0/4000/8000 加长
+        // 刻度：8 等分，颜色不再跟车速/超速关联
         pStroke.setStrokeWidth(1.5f);
         for (int i = 0; i <= 8; i++) {
             float x = x0 + (x1 - x0) * i / 8f;
@@ -381,43 +396,45 @@ public class HudView extends View {
         }
 
         rect.set(x0, y0, x1, y1);
-        pFill.setColor(trackColor);
+        pFill.setColor(0xFF07141E);
         c.drawRoundRect(rect, 14f, 14f, pFill);
 
-        float rpm = obdFresh() ? Math.max(0f, state.obdRpm) : 0f;
-        float fillX = x0 + (x1 - x0) * Math.min(1f, Math.max(0f, rpm / 8000f));
+        float fillX = x0 + (x1 - x0) * frac;
         if (fillX > x0 + 2f) {
             rect.set(x0, y0, fillX, y1);
             pFill.setShader(new LinearGradient(x0, y0, fillX, y0,
-                    over ? new int[]{0xFF4A1014, 0xFFE53935, 0xFFFF7A6A}
-                         : new int[]{0xFF063B55, 0xFF1B9CD8, 0xFF8CEBFF},
+                    new int[]{zoneDark, zoneColor, zoneLight},
                     new float[]{0f, 0.65f, 1f}, Shader.TileMode.CLAMP));
             c.drawRoundRect(rect, 14f, 14f, pFill);
             pFill.setShader(null);
 
-            // 当前 RPM 位置：加粗光斑
+            // 当前 RPM 位置：加粗光斑，颜色跟随转速区间
             float cy = (y0 + y1) / 2f;
             long t = android.os.SystemClock.elapsedRealtime();
             float pulse = 0.5f + 0.5f * (float) Math.sin(t / 220.0);
-            float radius = 52f + pulse * 8f;
+            float radius = 24f + pulse * 3f;
             pFill.setShader(new RadialGradient(fillX, cy, radius,
-                    new int[]{0xFFFFFFFF, 0xCC9EF5FF, 0x553AE2FF, 0x003AE2FF},
+                    new int[]{0xFFFFFFFF, 0xEE000000 | (zoneLight & 0xFFFFFF),
+                            0xAA000000 | (zoneColor & 0xFFFFFF),
+                            0x00000000 | (zoneColor & 0xFFFFFF)},
                     new float[]{0f, 0.32f, 0.7f, 1f}, Shader.TileMode.CLAMP));
             c.drawCircle(fillX, cy, radius, pFill);
             pFill.setShader(null);
+            pFill.setColor(zoneLight);
+            rect.set(fillX - 8f, cy - 14f, fillX + 8f, cy + 14f);
+            c.drawRoundRect(rect, 8f, 8f, pFill);
             pFill.setColor(0xFFFFFFFF);
-            rect.set(fillX - 13f, cy - 23f, fillX + 13f, cy + 23f);
-            c.drawRoundRect(rect, 13f, 13f, pFill);
+            c.drawCircle(fillX, cy, 3f, pFill);
         }
 
-        pStroke.setColor(edgeColor);
+        pStroke.setColor(zoneColor);
         pStroke.setStrokeWidth(2f);
         rect.set(x0, y0, x1, y1);
         c.drawRoundRect(rect, 14f, 14f, pStroke);
 
-        // 实时转速数值显示在当前光斑正下方：个位数 + 小数，单位 ×1000 RPM
-        String rpmText = String.format(Locale.US, "%.1f", rpm / 1000f);
-        String rpmUnit = "×1000 RPM";
+        // 光斑正下方：实际转速数字，单位 RPM
+        String rpmText = String.valueOf(Math.round(rpm));
+        String rpmUnit = "RPM";
         setText(pMono, 42f, 0xFFFFFFFF, Paint.Align.LEFT);
         float rw = pMono.measureText(rpmText);
         setText(pText, 18f, 0xFFA8C0D0, Paint.Align.LEFT);
@@ -534,7 +551,7 @@ public class HudView extends View {
         setText(pMono, 22f, 0xFFFFFFFF, Paint.Align.LEFT);
         c.drawText("0", 64f, 802f, pMono);
         setText(pMono, 22f, 0xFFFFFFFF, Paint.Align.RIGHT);
-        c.drawText("8000", 982f, 802f, pMono);
+        c.drawText(String.valueOf(Math.round(rpmMax())), 982f, 802f, pMono);
         // 实时转速数值在转速条下方显示。
 
         drawIntervalBar(c);
@@ -557,6 +574,11 @@ public class HudView extends View {
 
         // 里程 / 用时
         drawTripStats(c, state.limitKnown ? 320f : 168f, state.limitKnown ? 660f : 560f);
+    }
+
+    private float rpmMax() {
+        return state.obdRpmMax > 1000f && state.obdRpmMax < 20000f
+                ? state.obdRpmMax : 6500f;
     }
 
     private boolean obdFresh() {

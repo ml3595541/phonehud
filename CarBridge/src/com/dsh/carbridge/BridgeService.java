@@ -405,6 +405,7 @@ public class BridgeService extends Service {
             intent.putExtra("OBD_COOLANT", ObdStore.coolantC);
             intent.putExtra("OBD_VOLTAGE", ObdStore.voltageV);
             intent.putExtra("OBD_AVG_FUEL", ObdStore.avgFuelL100);
+            intent.putExtra("OBD_RPM_MAX", ObdStore.rpmMax);
             boolean wifiConnected = wifi != null && wifi.isConnected();
             if (wifi != null) {
                 wifi.send(intent);

@@ -16,6 +16,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.view.View;
 import android.widget.Button;
+import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -61,6 +62,7 @@ public class ObdActivity extends Activity {
     private float tripKm = 0f;
     private long lastTripMs = 0L;
     private float avgFuel = 0f;
+    private float rpmMax = 6500f;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -76,6 +78,10 @@ public class ObdActivity extends Activity {
             } catch (Throwable ignored) {
             }
         }
+        rpmMax = getSharedPreferences("carbridge", MODE_PRIVATE)
+                .getFloat("obdRpmMax", 6500f);
+        if (rpmMax < 1000f || rpmMax > 20000f) rpmMax = 6500f;
+        ObdStore.rpmMax = rpmMax;
         updateDeviceButton();
         refreshData();
     }
@@ -136,6 +142,38 @@ public class ObdActivity extends Activity {
             }
         });
         root.addView(connectButton);
+
+        final EditText rpmMaxInput = new EditText(this);
+        rpmMaxInput.setHint("最大设计转速 RPM（默认 6500）");
+        rpmMaxInput.setText(String.valueOf(Math.round(rpmMax)));
+        rpmMaxInput.setTextColor(0xFFECF6FF);
+        rpmMaxInput.setHintTextColor(0xFF7E94A8);
+        rpmMaxInput.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+        root.addView(rpmMaxInput);
+
+        Button saveMax = new Button(this);
+        saveMax.setText("保存最大转速");
+        saveMax.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                try {
+                    int vmax = Integer.parseInt(rpmMaxInput.getText().toString().trim());
+                    if (vmax < 1000 || vmax > 20000) {
+                        toast("最大转速需在 1000–20000 之间");
+                        return;
+                    }
+                    rpmMax = vmax;
+                    ObdStore.rpmMax = vmax;
+                    getSharedPreferences("carbridge", MODE_PRIVATE).edit()
+                            .putFloat("obdRpmMax", vmax).apply();
+                    toast("最大转速已保存：" + vmax + " RPM");
+                    refreshData();
+                } catch (Throwable t) {
+                    toast("请输入有效数字");
+                }
+            }
+        });
+        root.addView(saveMax);
 
         statusView = new TextView(this);
         statusView.setText("未连接");
@@ -231,9 +269,10 @@ public class ObdActivity extends Activity {
                 + "燃油率     %6.2f L/h\n"
                 + "瞬时油耗   %6.1f L/100km\n"
                 + "平均油耗   %6.1f L/100km\n"
+                + "最大转速   %6.0f RPM\n"
                 + "电瓶电压   %6.2f V\n",
                 speed, rpm, coolant, oil, fuelLevel, fuelRate,
-                consumption, avgFuel, voltage);
+                consumption, avgFuel, rpmMax, voltage);
         dataView.setText(text);
     }
 
@@ -373,6 +412,18 @@ public class ObdActivity extends Activity {
         running = true;
         connectButton.setText("断开 OBD");
         status("正在连接 " + safeName(device) + "…");
+        // 确保桥接服务在运行，否则 OBD 数据无法转发给 HUD
+        if (!BridgeService.running) {
+            try {
+                Intent service = new Intent(this, BridgeService.class);
+                if (Build.VERSION.SDK_INT >= 26) {
+                    startForegroundService(service);
+                } else {
+                    startService(service);
+                }
+            } catch (Throwable ignored) {
+            }
+        }
         pollThread = new Thread(new Runnable() {
             @Override
             public void run() {
@@ -467,7 +518,7 @@ public class ObdActivity extends Activity {
                     avgFuel = tripFuelL / tripKm * 100f;
                 }
                 ObdStore.update(speedNow, value(1), value(2), value(7),
-                        avgFuel, value(4), rateNow);
+                        avgFuel, value(4), rateNow, rpmMax);
                 final int currentLoop = loop;
                 ui.post(new Runnable() {
                     @Override

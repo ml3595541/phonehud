@@ -306,6 +306,10 @@ final class BridgeFrameParser {
         state.obdCoolantC = getFloat(ex, "OBD_COOLANT");
         state.obdVoltageV = getFloat(ex, "OBD_VOLTAGE");
         state.obdAvgFuelL100 = getFloat(ex, "OBD_AVG_FUEL");
+        float maxRpm = getFloat(ex, "OBD_RPM_MAX");
+        if (maxRpm > 1000f && maxRpm < 20000f) {
+            state.obdRpmMax = maxRpm;
+        }
         state.lastObdMs = android.os.SystemClock.elapsedRealtime();
     }
 

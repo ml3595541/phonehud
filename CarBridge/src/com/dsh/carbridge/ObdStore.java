@@ -12,10 +12,11 @@ final class ObdStore {
     static volatile float avgFuelL100;
     static volatile float fuelLevelPct;
     static volatile float fuelRateLph;
+    static volatile float rpmMax = 6500f;
     static volatile long lastUpdateMs;
 
     static void update(float speed, float rpm, float coolant, float voltage,
-                       float avgFuel, float fuelLevel, float fuelRate) {
+                       float avgFuel, float fuelLevel, float fuelRate, float maxRpm) {
         speedKmh = speed;
         ObdStore.rpm = rpm;
         coolantC = coolant;
@@ -23,6 +24,9 @@ final class ObdStore {
         avgFuelL100 = avgFuel;
         fuelLevelPct = fuelLevel;
         fuelRateLph = fuelRate;
+        if (maxRpm > 1000f && maxRpm < 20000f) {
+            rpmMax = maxRpm;
+        }
         lastUpdateMs = android.os.SystemClock.elapsedRealtime();
     }
 
