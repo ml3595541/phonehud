@@ -172,6 +172,17 @@ public class MainActivity extends Activity {
         });
         root.addView(phoneCfg);
 
+        Button obdPage = new Button(this);
+        obdPage.setText("OBD 数据");
+        styleGhost(obdPage);
+        obdPage.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                startActivity(new Intent(MainActivity.this, ObdActivity.class));
+            }
+        });
+        root.addView(obdPage);
+
         LinearLayout bootCard = new LinearLayout(this);
         bootCard.setOrientation(LinearLayout.VERTICAL);
         bootCard.setPadding(dp(14), dp(10), dp(14), dp(10));
