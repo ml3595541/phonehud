@@ -589,6 +589,19 @@ public class MainActivity extends Activity implements HudView.Listener {
     // ------------------------------------------------------------ HUD events
 
     @Override
+    public void onToggleDemoCruise() {
+        if (sourceMode != SRC_DEMO) {
+            return;
+        }
+        state.cruise = !state.cruise;
+        state.navLinked = true;
+        state.navEndPendingMs = 0L;
+        hud.invalidate();
+        Toast.makeText(this, state.cruise ? "演示：巡航模式" : "演示：导航模式",
+                Toast.LENGTH_SHORT).show();
+    }
+
+    @Override
     public void onToggleMirror() {
         state.mirror = !state.mirror;
         prefs.edit().putBoolean("mirror", state.mirror).apply();

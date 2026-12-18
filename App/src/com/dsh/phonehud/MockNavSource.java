@@ -61,6 +61,7 @@ public class MockNavSource implements NavSource {
             return;
         }
         state.distanceM = distanceM;
+        applyDemoLights();
     }
 
     @Override
@@ -105,6 +106,51 @@ public class MockNavSource implements NavSource {
         state.remainKm = sum(r.trafficKm);
         state.etaMin = r.etaMin;
         state.navLinked = true;
+        applyDemoLanes(r);
+        applyDemoLights();
+    }
+
+    private void applyDemoLanes(Route r) {
+        state.lanes.clear();
+        if ("left".equals(r.kind)) {
+            state.lanes.add(new HudState.Lane(1, true, true));
+            state.lanes.add(new HudState.Lane(1, false, true));
+            state.lanes.add(new HudState.Lane(0, false, true));
+            state.lanes.add(new HudState.Lane(3, false, true));
+        } else if ("right".equals(r.kind)) {
+            state.lanes.add(new HudState.Lane(1, false, true));
+            state.lanes.add(new HudState.Lane(0, false, true));
+            state.lanes.add(new HudState.Lane(0, true, true));
+            state.lanes.add(new HudState.Lane(3, false, true));
+        } else {
+            state.lanes.add(new HudState.Lane(0, false, true));
+            state.lanes.add(new HudState.Lane(0, true, true));
+            state.lanes.add(new HudState.Lane(3, false, true));
+        }
+        state.lastLaneMs = android.os.SystemClock.elapsedRealtime();
+        state.laneAnchorDistance = state.distanceM;
+    }
+
+    private void applyDemoLights() {
+        long now = android.os.SystemClock.elapsedRealtime();
+        int t = (int) ((now / 1000L) % 30L);
+        int lightState;
+        int seconds;
+        if (t < 20) {
+            lightState = 2; // 红
+            seconds = 20 - t;
+        } else if (t < 25) {
+            lightState = 3; // 绿
+            seconds = 25 - t;
+        } else {
+            lightState = 4; // 黄
+            seconds = 30 - t;
+        }
+        state.lights.clear();
+        state.lights.add(new HudState.LightPhase(0, lightState, seconds));
+        state.lights.add(new HudState.LightPhase(1, lightState, seconds));
+        state.lights.add(new HudState.LightPhase(2, lightState, seconds));
+        state.lastLightMs = now;
     }
 
     private static float sum(float[] a) {

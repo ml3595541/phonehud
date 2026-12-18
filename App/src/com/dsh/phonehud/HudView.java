@@ -25,6 +25,7 @@ public class HudView extends View {
 
     public interface Listener {
         void onToggleMirror();
+        void onToggleDemoCruise();
 
         void onOpenSettings();
     }
@@ -83,6 +84,10 @@ public class HudView extends View {
         gestures = new GestureDetector(context, new GestureDetector.SimpleOnGestureListener() {
             @Override
             public boolean onDoubleTap(MotionEvent e) {
+                if (state.demo && speedArea(e)) {
+                    listener.onToggleDemoCruise();
+                    return true;
+                }
                 listener.onToggleMirror();
                 return true;
             }
@@ -159,6 +164,14 @@ public class HudView extends View {
         }
         setText(pText, 18f, 0xFFFFFFFF, Paint.Align.LEFT);
         c.drawText(text, 80f, 1050f, pText);
+    }
+
+    private boolean speedArea(MotionEvent event) {
+        float s = Math.min(getWidth() / 2400f, getHeight() / 1080f);
+        float x = (event.getX() - (getWidth() - 2400f * s) / 2f) / s;
+        float y = (event.getY() - (getHeight() - 1080f * s) / 2f) / s;
+        // 演示模式双击速度数字区域：切换巡航/导航演示
+        return y >= 220f && y <= 820f && x >= 0f && x <= 1800f;
     }
 
     @Override
