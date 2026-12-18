@@ -1,8 +1,8 @@
 # PhoneHUD：闲置手机变身车载 HUD
 
-> 3.5.1 正式版 · 把吃灰的 Android 手机变成一块车载抬头显示：车速、导航、红绿灯读秒、前方路况，一屏显示。
+> 3.5.2 正式版 · 把吃灰的 Android 手机变成一块车载抬头显示：车速、导航、红绿灯读秒、前方路况，一屏显示。
 
-[![Release](https://img.shields.io/badge/release-3.5.1-3AE2FF)](https://github.com/ml3595541/phonehud/releases/tag/v3.5.1)
+[![Release](https://img.shields.io/badge/release-3.5.2-3AE2FF)](https://github.com/ml3595541/phonehud/releases/tag/v3.5.2)
 [![Android](https://img.shields.io/badge/Android-7.0%2B-3DDC84)](https://developer.android.com/)
 [![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
@@ -10,8 +10,11 @@
 
 完整更新记录：[CHANGELOG.md](CHANGELOG.md)
 
-## 本次 3.5.1 更新
+## 本次 3.5.2 更新
 
+- 演示模式填满全部 OBD UI：平均油耗、电压、水温、转速、车速；
+- 顶部数据栏和转速表演示时不再显示空值；
+- HUD 与 CarBridge 统一为 3.5.2；
 - HUD 顶部改为“平均油耗 / 时间 / 电压 / 水温”渐变数据栏；
 - 分隔符 `/`、统一字号、底部对齐；
 - 流光车速条改为 0–8000 RPM 转速表；
@@ -185,13 +188,13 @@ Release 里附带最新魔改包：
 
 ### 1. 安装
 
-从 [Releases](https://github.com/ml3595541/phonehud/releases/tag/v3.5.1) 下载：
+从 [Releases](https://github.com/ml3595541/phonehud/releases/tag/v3.5.2) 下载：
 
-- [PhoneHUD-3.5.1.apk](https://github.com/ml3595541/phonehud/releases/download/v3.5.1/PhoneHUD-3.5.1.apk) → 手机
-- [CarBridge-3.5.1.apk](https://github.com/ml3595541/phonehud/releases/download/v3.5.1/CarBridge-3.5.1.apk) → 车机
-- [正式版打包下载](https://github.com/ml3595541/phonehud/releases/download/v3.5.1/PhoneHUD-3.5.1-official.zip)（两个 APK + 使用说明 + 热点模块）
+- [PhoneHUD-3.5.2.apk](https://github.com/ml3595541/phonehud/releases/download/v3.5.2/PhoneHUD-3.5.2.apk) → 手机
+- [CarBridge-3.5.2.apk](https://github.com/ml3595541/phonehud/releases/download/v3.5.2/CarBridge-3.5.2.apk) → 车机
+- [正式版打包下载](https://github.com/ml3595541/phonehud/releases/download/v3.5.2/PhoneHUD-3.5.2-official.zip)（两个 APK + 使用说明 + 热点模块）
 - [高德车机版9.5红绿灯巡航v3版](https://github.com/ml3595541/phonehud/releases/download/v3.0.0/Amap-9.5-CruiseLights-v3.apk)（巡航红绿灯多方向，需卸载原猴哥包）
-- [热点模块 PhoneHUD-Hotspot-WorkingCycle](https://github.com/ml3595541/phonehud/releases/download/v3.5.1/PhoneHUD-Hotspot-WorkingCycle.zip)（Magisk，开机自动热点；SSID `SnownyCC`，密码 `28542874`）
+- [热点模块 PhoneHUD-Hotspot-WorkingCycle](https://github.com/ml3595541/phonehud/releases/download/v3.5.2/PhoneHUD-Hotspot-WorkingCycle.zip)（Magisk，开机自动热点；SSID `SnownyCC`，密码 `28542874`）
 
 或：
 

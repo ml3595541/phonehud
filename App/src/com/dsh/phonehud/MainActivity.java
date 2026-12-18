@@ -143,6 +143,16 @@ public class MainActivity extends Activity implements HudView.Listener {
                 state.gpsOn = false;
             }
 
+            // 演示模式也填满 OBD 相关 UI，避免顶部数据栏/转速表显示 --
+            if (sourceMode == SRC_DEMO) {
+                state.obdSpeedKmh = state.speedKmh;
+                state.obdRpm = (float) (2200.0 + Math.sin(now / 1700.0) * 800.0);
+                state.obdCoolantC = 86f;
+                state.obdVoltageV = 12.6f;
+                state.obdAvgFuelL100 = 7.8f;
+                state.lastObdMs = SystemClock.elapsedRealtime();
+            }
+
             nav.tick(dt, state.speedKmh);
             tripMeters += Math.max(0f, state.speedKmh) / 3.6f * dt;
             state.tripKm = tripMeters / 1000f;
