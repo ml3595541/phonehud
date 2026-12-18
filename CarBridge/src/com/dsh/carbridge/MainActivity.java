@@ -762,6 +762,7 @@ public class MainActivity extends Activity {
             return;
         }
         Intent intent = new Intent(this, BridgeService.class);
+        intent.setAction(BridgeService.ACTION_START_BT);
         try {
             if (Build.VERSION.SDK_INT >= 26) {
                 startForegroundService(intent);
@@ -796,6 +797,14 @@ public class MainActivity extends Activity {
                 if (pendingStart) {
                     pendingStart = false;
                     startBridge();
+                } else if (BridgeService.running) {
+                    // 服务已经在跑：补启动之前因 Android 12 权限失败而没起来的蓝牙
+                    Intent btIntent = new Intent(this, BridgeService.class);
+                    btIntent.setAction(BridgeService.ACTION_START_BT);
+                    try {
+                        startService(btIntent);
+                    } catch (Throwable ignored) {
+                    }
                 }
             } else {
                 pendingStart = false;

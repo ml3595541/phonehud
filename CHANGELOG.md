@@ -1,3 +1,19 @@
+## 3.3.5 — 2026-12-18
+
+### 代码检查修复
+- 本机广播源 `CarBroadcastSource` 之前直接写 `speedKmh`，没有写 `carSpeedKmh`，导致 HUD 的 ticker 取到 0；
+  - 已改为只保存 `carSpeedKmh`，由统一速度策略决定显示；
+  - 本机广播/本机魔改模式等待页速度不再为 0；
+- 本机广播源补上 `lastNavFrameMs`、`currentRoad`、`cruise` 防抖；
+- `65001` 红绿灯帧不再强行设置 `state.cruise=true`，避免导航中被切到巡航界面；
+- Wi-Fi / 蓝牙输入行限制 64KB，避免异常超长 JSON 占用内存。
+
+### 车机端 CarBridge 3.0.4
+- Android 12+ 启动服务时先检查 `BLUETOOTH_CONNECT`；
+- 未授权时只停用蓝牙，不再让 `BluetoothAdapter.isEnabled()` 抛 `SecurityException` 导致蓝牙线程/进程异常；
+- 授权后通过 `ACTION_START_BT` 补启动蓝牙 SPP；
+- 捕获启动时的蓝牙权限和系统异常。
+
 ## 3.3.4 — 2026-12-15
 
 ### 速度

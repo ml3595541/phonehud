@@ -62,17 +62,22 @@ public class BluetoothServer {
     }
 
     private void acceptLoop() {
-        BluetoothAdapter adapter = BluetoothAdapter.getDefaultAdapter();
-        if (adapter == null) {
-            status("本机没有蓝牙");
-            return;
-        }
-        if (!adapter.isEnabled()) {
-            status("蓝牙未开启");
-            return;
-        }
+        BluetoothAdapter adapter;
         try {
+            adapter = BluetoothAdapter.getDefaultAdapter();
+            if (adapter == null) {
+                status("本机没有蓝牙");
+                return;
+            }
+            if (!adapter.isEnabled()) {
+                status("蓝牙未开启");
+                return;
+            }
             serverSocket = adapter.listenUsingRfcommWithServiceRecord(NAME, UUID_SPP);
+        } catch (SecurityException t) {
+            status("缺少蓝牙/附近设备权限");
+            Log.w(TAG, "listen permission denied", t);
+            return;
         } catch (Throwable t) {
             status("SPP 不可用: " + t.getClass().getSimpleName());
             Log.w(TAG, "listen failed", t);

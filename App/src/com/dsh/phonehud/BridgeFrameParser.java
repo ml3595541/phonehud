@@ -526,7 +526,7 @@ final class BridgeFrameParser {
             state.lightFrames++;
             state.navLinked = true;
             state.demo = false;
-            state.cruise = true;
+            // 红绿灯数据不应强行切换巡航界面；由 10001/10019 决定模式
             state.lastLightData = raw.length() > 500 ? raw.substring(0, 500) : raw;
             state.lights.clear();
             for (int i = 0; i < lights.length(); i++) {

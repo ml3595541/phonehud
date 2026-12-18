@@ -157,10 +157,13 @@ public class CarBroadcastSource {
                 }
                 return;
             }
+            long now = SystemClock.elapsedRealtime();
             state.source = "car";
             state.demo = false;
             state.navLinked = true;
-            state.lastCarFrameMs = SystemClock.elapsedRealtime();
+            state.lastCarFrameMs = now;
+            state.lastNavFrameMs = now;
+            state.navEndPendingMs = 0L;
 
             state.lastIcon = getInt(intent, "ICON");
             state.lastNewIcon = getInt(intent, "NEW_ICON");
@@ -172,7 +175,13 @@ public class CarBroadcastSource {
             String exitDir = getString(intent, "EXIT_DIRECTION_INFO");
             state.lastExitName = exitName;
             state.lastExitDir = exitDir;
-            state.cruise = icon == 0;
+            if (icon == 0) {
+                state.cruise = true;
+                state.lastCruiseFrameMs = now;
+                state.cruiseHoldUntilMs = now + 10000L;
+            } else if (now > state.cruiseHoldUntilMs) {
+                state.cruise = false;
+            }
             boolean exit = !exitName.isEmpty() || !exitDir.isEmpty();
             boolean exitLeft = exitDir.contains("左")
                     || exitDir.toLowerCase().contains("left");
@@ -182,6 +191,7 @@ public class CarBroadcastSource {
 
             String next = getString(intent, "NEXT_ROAD_NAME");
             String cur = getString(intent, "CUR_ROAD_NAME");
+            state.currentRoad = cur;
             state.road = next.isEmpty() ? cur : next;
             if (exit) {
                 if (!exitName.isEmpty()) {
@@ -209,9 +219,13 @@ public class CarBroadcastSource {
             }
             int curSpeed = getInt(intent, "CUR_SPEED");
             if (curSpeed >= 0 && curSpeed < 300) {
-                state.speedKmh = curSpeed;
+                // 只存车机速度，由 MainActivity 的 ticker 统一选显示来源
+                state.carSpeedKmh = curSpeed;
                 state.carSpeedValid = true;
-                state.lastCarSpeedMs = SystemClock.elapsedRealtime();
+                state.lastCarSpeedMs = now;
+                if (curSpeed > 0) {
+                    state.lastNonZeroCarSpeedMs = now;
+                }
             }
             int camera = getInt(intent, "CAMERA_DIST");
             if (camera > 0) {

@@ -27,6 +27,7 @@ import org.json.JSONObject;
 public class BridgeService extends Service {
 
     public static final String ACTION = "AUTONAVI_STANDARD_BROADCAST_SEND";
+    public static final String ACTION_START_BT = "com.dsh.carbridge.START_BT";
     private static final String TAG = "CarBridge";
     private static final String CHANNEL = "carbridge";
 
@@ -86,14 +87,7 @@ public class BridgeService extends Service {
         }
         btStatus = "启动中";
         wifiStatus = "启动中";
-        server = new BluetoothServer(new BluetoothServer.Listener() {
-            @Override
-            public void onStatus(String text) {
-                btStatus = text;
-                publishStatus();
-            }
-        });
-        server.start();
+        startBluetoothServer();
 
         wifi = new WifiClient(new WifiClient.Listener() {
             @Override
@@ -178,7 +172,35 @@ public class BridgeService extends Service {
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
         KeepAlive.schedule(this);
+        if (intent != null && ACTION_START_BT.equals(intent.getAction())) {
+            startBluetoothServer();
+        }
         return START_STICKY;
+    }
+
+    private boolean hasBtPermission() {
+        return android.os.Build.VERSION.SDK_INT < 31
+                || checkSelfPermission(android.Manifest.permission.BLUETOOTH_CONNECT)
+                == android.content.pm.PackageManager.PERMISSION_GRANTED;
+    }
+
+    private void startBluetoothServer() {
+        if (!hasBtPermission()) {
+            btStatus = "未授予附近设备/蓝牙权限";
+            publishStatus();
+            return;
+        }
+        if (server != null) {
+            server.stop();
+        }
+        server = new BluetoothServer(new BluetoothServer.Listener() {
+            @Override
+            public void onStatus(String text) {
+                btStatus = text;
+                publishStatus();
+            }
+        });
+        server.start();
     }
 
     @Override
