@@ -364,53 +364,56 @@ public class HudView extends View {
     private void drawSpeedScaleFlow(Canvas c) {
         float x0 = 70f;
         float x1 = 970f;
-        float y0 = 750f;
-        float y1 = 768f;
+        float y0 = 748f;
+        float y1 = 776f;
         boolean over = cameraAlert()
                 || (state.limitKnown && state.speedKmh > state.limit);
-        int trackColor = over ? 0xFF6B1214 : 0xFF0A1822;
-        int fillColor = over ? 0xFFE53935 : 0xFF1B9CD8;
+        int trackColor = over ? 0xFF2A1014 : 0xFF07141E;
         int edgeColor = over ? 0xFFFF4A42 : 0xFF3AE2FF;
+
+        // 刻度：每 1000 RPM 一格，0/4000/8000 加长
+        pStroke.setStrokeWidth(1.5f);
+        for (int i = 0; i <= 8; i++) {
+            float x = x0 + (x1 - x0) * i / 8f;
+            boolean major = i == 0 || i == 4 || i == 8;
+            pStroke.setColor(major ? 0xCC3AE2FF : 0x553A8EAA);
+            c.drawLine(x, major ? 706f : 714f, x, 732f, pStroke);
+        }
 
         rect.set(x0, y0, x1, y1);
         pFill.setColor(trackColor);
-        c.drawRoundRect(rect, 9f, 9f, pFill);
+        c.drawRoundRect(rect, 14f, 14f, pFill);
 
-        // 流光条改为转速表：0–8000 rpm
         float rpm = obdFresh() ? Math.max(0f, state.obdRpm) : 0f;
         float fillX = x0 + (x1 - x0) * Math.min(1f, Math.max(0f, rpm / 8000f));
-        if (fillX > x0 + 1f) {
+        if (fillX > x0 + 2f) {
             rect.set(x0, y0, fillX, y1);
-            pFill.setColor(fillColor);
-            c.drawRoundRect(rect, 9f, 9f, pFill);
-        }
-
-        if (fillX > x0 + 8f) {
-            int save = c.save();
-            path.reset();
-            rect.set(x0, y0, fillX, y1);
-            path.addRoundRect(rect, 9f, 9f, Path.Direction.CW);
-            c.clipPath(path);
-
-            long now = android.os.SystemClock.elapsedRealtime();
-            float phase = (now % 1800L) / 1800f;
-            float cx = x0 + phase * (fillX - x0);
-            float half = 120f;
-            int[] colors = over
-                    ? new int[]{0xFF6B1214, 0xFFE53935, 0xFFFFFFFF, 0xFFE53935, 0xFF6B1214}
-                    : new int[]{0xFF0B5A7A, 0xFF1B9CD8, 0xFFB9F6FF, 0xFF1B9CD8, 0xFF0B5A7A};
-            pFill.setShader(new LinearGradient(cx - half, y0, cx + half, y0,
-                    colors, new float[]{0f, 0.3f, 0.5f, 0.7f, 1f}, Shader.TileMode.CLAMP));
-            rect.set(x0, y0, fillX, y1);
-            c.drawRect(rect, pFill);
+            pFill.setShader(new LinearGradient(x0, y0, fillX, y0,
+                    over ? new int[]{0xFF4A1014, 0xFFE53935, 0xFFFF7A6A}
+                         : new int[]{0xFF063B55, 0xFF1B9CD8, 0xFF8CEBFF},
+                    new float[]{0f, 0.65f, 1f}, Shader.TileMode.CLAMP));
+            c.drawRoundRect(rect, 14f, 14f, pFill);
             pFill.setShader(null);
-            c.restoreToCount(save);
+
+            // 当前 RPM 位置：加粗光斑
+            float cy = (y0 + y1) / 2f;
+            long t = android.os.SystemClock.elapsedRealtime();
+            float pulse = 0.5f + 0.5f * (float) Math.sin(t / 220.0);
+            float radius = 52f + pulse * 8f;
+            pFill.setShader(new RadialGradient(fillX, cy, radius,
+                    new int[]{0xFFFFFFFF, 0xCC9EF5FF, 0x553AE2FF, 0x003AE2FF},
+                    new float[]{0f, 0.32f, 0.7f, 1f}, Shader.TileMode.CLAMP));
+            c.drawCircle(fillX, cy, radius, pFill);
+            pFill.setShader(null);
+            pFill.setColor(0xFFFFFFFF);
+            rect.set(fillX - 13f, cy - 23f, fillX + 13f, cy + 23f);
+            c.drawRoundRect(rect, 13f, 13f, pFill);
         }
 
         pStroke.setColor(edgeColor);
         pStroke.setStrokeWidth(2f);
         rect.set(x0, y0, x1, y1);
-        c.drawRoundRect(rect, 9f, 9f, pStroke);
+        c.drawRoundRect(rect, 14f, 14f, pStroke);
         postInvalidateOnAnimation();
     }
 
@@ -513,12 +516,12 @@ public class HudView extends View {
 
         // 流光刻度
         drawSpeedScaleFlow(c);
-        setText(pMono, 19f, 0xFFFFFFFF, Paint.Align.LEFT);
-        c.drawText("0", 64f, 794f, pMono);
-        setText(pMono, 19f, 0xFFFFFFFF, Paint.Align.RIGHT);
-        c.drawText("8000", 982f, 794f, pMono);
+        setText(pMono, 22f, 0xFFFFFFFF, Paint.Align.LEFT);
+        c.drawText("0", 64f, 802f, pMono);
+        setText(pMono, 22f, 0xFFFFFFFF, Paint.Align.RIGHT);
+        c.drawText("8000", 982f, 802f, pMono);
         setText(pMono, 17f, 0xFF3AE2FF, Paint.Align.CENTER);
-        c.drawText("RPM", 520f, 794f, pMono);
+        c.drawText("RPM", 520f, 802f, pMono);
 
         drawIntervalBar(c);
 

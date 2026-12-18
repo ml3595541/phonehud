@@ -40,8 +40,26 @@ public class MockNavSource implements NavSource {
                     "前方 3 km 施工 · 车道变窄", new float[]{1.2f, 3.4f, 3.8f}, 80, 18),
     };
 
+    private static final int[][] LANE_PATTERNS = {
+            {0},              // 1 车道
+            {0, 0},           // 2 车道
+            {1, 0, 3},        // 3 车道
+            {1, 0, 0, 3},     // 4 车道
+            {1, 1, 0, 3},     // 4 车道左转
+            {1, 0, 0},        // 3 车道靠左
+            {0, 0, 3},        // 3 车道靠右
+            {1, 0}            // 2 车道左转
+    };
+    private static final int[] LANE_ADVISED = {0, 1, 1, 1, 0, 0, 2, 0};
+    private static final String[] LANE_MANEUVERS = {
+            "straight", "straight", "right", "right",
+            "left", "keep_left", "keep_right", "left"
+    };
+
     private final HudState state;
     private int index = 0;
+    private int laneIndex = 0;
+    private long lastLaneChangeMs = 0L;
     private float distanceM = ROUTES[0].distanceM;
     private boolean enabled = true;
 
@@ -61,6 +79,14 @@ public class MockNavSource implements NavSource {
             return;
         }
         state.distanceM = distanceM;
+        long now = android.os.SystemClock.elapsedRealtime();
+        if (lastLaneChangeMs == 0L) {
+            lastLaneChangeMs = now;
+        } else if (now - lastLaneChangeMs >= 3000L) {
+            lastLaneChangeMs = now;
+            laneIndex = (laneIndex + 1) % LANE_PATTERNS.length;
+            applyLanePattern(laneIndex);
+        }
         applyDemoLights();
     }
 
@@ -106,27 +132,19 @@ public class MockNavSource implements NavSource {
         state.remainKm = sum(r.trafficKm);
         state.etaMin = r.etaMin;
         state.navLinked = true;
-        applyDemoLanes(r);
+        lastLaneChangeMs = android.os.SystemClock.elapsedRealtime();
+        applyLanePattern(laneIndex);
         applyDemoLights();
     }
 
-    private void applyDemoLanes(Route r) {
+    private void applyLanePattern(int patternIndex) {
+        int[] pattern = LANE_PATTERNS[patternIndex];
+        int advised = LANE_ADVISED[patternIndex];
         state.lanes.clear();
-        if ("left".equals(r.kind)) {
-            state.lanes.add(new HudState.Lane(1, true, true));
-            state.lanes.add(new HudState.Lane(1, false, true));
-            state.lanes.add(new HudState.Lane(0, false, true));
-            state.lanes.add(new HudState.Lane(3, false, true));
-        } else if ("right".equals(r.kind)) {
-            state.lanes.add(new HudState.Lane(1, false, true));
-            state.lanes.add(new HudState.Lane(0, false, true));
-            state.lanes.add(new HudState.Lane(0, true, true));
-            state.lanes.add(new HudState.Lane(3, false, true));
-        } else {
-            state.lanes.add(new HudState.Lane(0, false, true));
-            state.lanes.add(new HudState.Lane(0, true, true));
-            state.lanes.add(new HudState.Lane(3, false, true));
+        for (int i = 0; i < pattern.length; i++) {
+            state.lanes.add(new HudState.Lane(pattern[i], i == advised, true));
         }
+        state.maneuver = LANE_MANEUVERS[patternIndex];
         state.lastLaneMs = android.os.SystemClock.elapsedRealtime();
         state.laneAnchorDistance = state.distanceM;
     }
