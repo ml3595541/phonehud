@@ -110,22 +110,26 @@ public class MainActivity extends Activity implements HudView.Listener {
             float dt = Math.min(0.25f, (now - lastTick) / 1000f);
             lastTick = now;
 
-            // 车机已连接：只用车机速度，没有数据时显示 0；
-            // 车机完全没连接：才临时使用 GPS 速度。
+            // 有车机 OBD 速度时最优先；否则沿用原车机/GPS 逻辑。
             if (sourceMode != SRC_DEMO && sourceMode != SRC_NONE
                     && sourceMode != SRC_LINK) {
-                boolean carOk = state.carSpeedValid
-                        && SystemClock.elapsedRealtime() - state.lastCarSpeedMs < 10000L;
-                if (carOk) {
-                    state.speedKmh = state.carSpeedKmh;
-                } else if (!state.cruise) {
-                    // 等待数据/导航阶段：车机暂未发速度时用 GPS 兜底，
-                    // 车机一旦发速度立即优先使用车机。
-                    state.speedKmh = state.gpsSpeedKmh;
-                } else if (carLinkConnected()) {
-                    state.speedKmh = 0f;
+                boolean obdOk = state.lastObdMs > 0L
+                        && SystemClock.elapsedRealtime() - state.lastObdMs < 5000L;
+                if (obdOk) {
+                    state.speedKmh = state.obdSpeedKmh;
                 } else {
-                    state.speedKmh = state.gpsSpeedKmh;
+                    boolean carOk = state.carSpeedValid
+                            && SystemClock.elapsedRealtime() - state.lastCarSpeedMs < 10000L;
+                    if (carOk) {
+                        state.speedKmh = state.carSpeedKmh;
+                    } else if (!state.cruise) {
+                        // 等待数据/导航阶段：车机暂未发速度时用 GPS 兜底
+                        state.speedKmh = state.gpsSpeedKmh;
+                    } else if (carLinkConnected()) {
+                        state.speedKmh = 0f;
+                    } else {
+                        state.speedKmh = state.gpsSpeedKmh;
+                    }
                 }
             }
 

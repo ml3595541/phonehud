@@ -15,6 +15,13 @@ public class HudState {
     public long lastNonZeroCarSpeedMs = 0L;
     public boolean carSpeedValid = false;
     public float carSpeedKmh = 0f;
+    // 车机端 OBD 页转发过来的数据
+    public float obdSpeedKmh = 0f;
+    public float obdRpm = 0f;
+    public float obdCoolantC = 0f;
+    public float obdVoltageV = 0f;
+    public float obdAvgFuelL100 = 0f;
+    public long lastObdMs = 0L;
     public int cameraDistM = 0;
     public long lastCameraMs = 0L;
     public int cameraSpeedKmh = 0;

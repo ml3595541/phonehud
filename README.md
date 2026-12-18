@@ -1,8 +1,8 @@
 # PhoneHUD：闲置手机变身车载 HUD
 
-> 3.5.0 正式版 · 把吃灰的 Android 手机变成一块车载抬头显示：车速、导航、红绿灯读秒、前方路况，一屏显示。
+> 3.5.1 正式版 · 把吃灰的 Android 手机变成一块车载抬头显示：车速、导航、红绿灯读秒、前方路况，一屏显示。
 
-[![Release](https://img.shields.io/badge/release-3.5.0-3AE2FF)](https://github.com/ml3595541/phonehud/releases/tag/v3.5.0)
+[![Release](https://img.shields.io/badge/release-3.5.1-3AE2FF)](https://github.com/ml3595541/phonehud/releases/tag/v3.5.1)
 [![Android](https://img.shields.io/badge/Android-7.0%2B-3DDC84)](https://developer.android.com/)
 [![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
@@ -10,12 +10,15 @@
 
 完整更新记录：[CHANGELOG.md](CHANGELOG.md)
 
-## 本次 3.5.0 更新
+## 本次 3.5.1 更新
 
+- HUD 顶部改为“平均油耗 / 时间 / 电压 / 水温”渐变数据栏；
+- 分隔符 `/`、统一字号、底部对齐；
+- 流光车速条改为 0–8000 RPM 转速表；
+- OBD 平均油耗、车速、电压、水温转发给 HUD；
 - 车机端新增 OBD 数据页，支持经典蓝牙 ELM327；
 - 读取车速、转速、水温、油温、燃油液位、燃油率、瞬时油耗和电压；
-- 手机端与车机端统一为 3.5.0；
-- 手机端与车机端统一升级到 3.4.0；
+- 手机端与车机端统一为 3.5.1；
 - 包含 Android 12 蓝牙权限修复、本机广播车速修复、红绿灯不强制切巡航；
 - 修复本机广播模式车速恒为 0；
 - 红绿灯帧不再强制切换巡航界面；
@@ -182,13 +185,13 @@ Release 里附带最新魔改包：
 
 ### 1. 安装
 
-从 [Releases](https://github.com/ml3595541/phonehud/releases/tag/v3.5.0) 下载：
+从 [Releases](https://github.com/ml3595541/phonehud/releases/tag/v3.5.1) 下载：
 
-- [PhoneHUD-3.5.0.apk](https://github.com/ml3595541/phonehud/releases/download/v3.5.0/PhoneHUD-3.5.0.apk) → 手机
-- [CarBridge-3.5.0.apk](https://github.com/ml3595541/phonehud/releases/download/v3.5.0/CarBridge-3.5.0.apk) → 车机
-- [正式版打包下载](https://github.com/ml3595541/phonehud/releases/download/v3.5.0/PhoneHUD-3.5.0-official.zip)（两个 APK + 使用说明 + 热点模块）
+- [PhoneHUD-3.5.1.apk](https://github.com/ml3595541/phonehud/releases/download/v3.5.1/PhoneHUD-3.5.1.apk) → 手机
+- [CarBridge-3.5.1.apk](https://github.com/ml3595541/phonehud/releases/download/v3.5.1/CarBridge-3.5.1.apk) → 车机
+- [正式版打包下载](https://github.com/ml3595541/phonehud/releases/download/v3.5.1/PhoneHUD-3.5.1-official.zip)（两个 APK + 使用说明 + 热点模块）
 - [高德车机版9.5红绿灯巡航v3版](https://github.com/ml3595541/phonehud/releases/download/v3.0.0/Amap-9.5-CruiseLights-v3.apk)（巡航红绿灯多方向，需卸载原猴哥包）
-- [热点模块 PhoneHUD-Hotspot-WorkingCycle](https://github.com/ml3595541/phonehud/releases/download/v3.5.0/PhoneHUD-Hotspot-WorkingCycle.zip)（Magisk，开机自动热点；SSID `SnownyCC`，密码 `28542874`）
+- [热点模块 PhoneHUD-Hotspot-WorkingCycle](https://github.com/ml3595541/phonehud/releases/download/v3.5.1/PhoneHUD-Hotspot-WorkingCycle.zip)（Magisk，开机自动热点；SSID `SnownyCC`，密码 `28542874`）
 
 或：
 

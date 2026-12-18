@@ -49,6 +49,8 @@ public class BridgeService extends Service {
     private SharedPreferences.OnSharedPreferenceChangeListener prefListener;
     private Handler requestHandler;
     private Runnable requestTask;
+    private Handler obdHandler;
+    private Runnable obdTask;
 
     @Override
     public void onCreate() {
@@ -105,6 +107,18 @@ public class BridgeService extends Service {
         String phoneIp = prefs.getString("phoneIp", "auto");
         int phonePort = prefs.getInt("phonePort", 19800);
         wifi.start(phoneIp, phonePort);
+
+        obdHandler = new Handler(Looper.getMainLooper());
+        obdTask = new Runnable() {
+            @Override
+            public void run() {
+                sendObdToPhone();
+                if (obdHandler != null) {
+                    obdHandler.postDelayed(this, 1000L);
+                }
+            }
+        };
+        obdHandler.post(obdTask);
 
         discovery = new DiscoveryResponder();
         discovery.start();
@@ -375,6 +389,31 @@ public class BridgeService extends Service {
             }
             sendBroadcast(intent);
         } catch (Throwable ignored) {
+        }
+    }
+
+    private void sendObdToPhone() {
+        if (!ObdStore.fresh()) {
+            return;
+        }
+        try {
+            Intent intent = new Intent(ACTION);
+            intent.putExtra("KEY_TYPE", 90001);
+            intent.putExtra("NAV_VENDOR", "obd");
+            intent.putExtra("OBD_SPEED", ObdStore.speedKmh);
+            intent.putExtra("OBD_RPM", ObdStore.rpm);
+            intent.putExtra("OBD_COOLANT", ObdStore.coolantC);
+            intent.putExtra("OBD_VOLTAGE", ObdStore.voltageV);
+            intent.putExtra("OBD_AVG_FUEL", ObdStore.avgFuelL100);
+            boolean wifiConnected = wifi != null && wifi.isConnected();
+            if (wifi != null) {
+                wifi.send(intent);
+            }
+            if (!wifiConnected && server != null) {
+                server.send(intent);
+            }
+        } catch (Throwable t) {
+            Log.w(TAG, "send obd failed", t);
         }
     }
 

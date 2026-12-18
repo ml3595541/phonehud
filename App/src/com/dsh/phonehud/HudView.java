@@ -281,9 +281,35 @@ public class HudView extends View {
 
         }
 
-        // 时间居中
-        setText(pMono, 66f, 0xFFE2F0FA, Paint.Align.CENTER);
-        c.drawText(state.clock, 1200f, 94f, pMono);
+        // 顶部数据栏：从中间开始的渐变底色
+        rect.set(560f, 18f, 1840f, 140f);
+        pFill.setShader(new LinearGradient(560f, 0f, 1840f, 0f,
+                new int[]{0x00125069, 0x6E125069, 0x00125069},
+                new float[]{0f, 0.5f, 1f}, Shader.TileMode.CLAMP));
+        c.drawRect(rect, pFill);
+        pFill.setShader(null);
+
+        boolean obd = obdFresh();
+        String avg = obd ? String.format(Locale.US, "%.1f", state.obdAvgFuelL100) : "--";
+        String volt = obd ? String.format(Locale.US, "%.1fV", state.obdVoltageV) : "--V";
+        String temp = obd ? String.format(Locale.US, "%.0f°C", state.obdCoolantC) : "--°C";
+        String[] texts = new String[]{avg, "L/100km", "/", state.clock, "/", volt, "/", temp, "/"};
+        float[] sizes = new float[]{58f, 26f, 58f, 58f, 58f, 58f, 58f, 58f, 58f};
+        int[] colors = new int[]{0xFFE2F0FA, 0xFFA8C0D0, 0xFF3AE2FF,
+                0xFFE2F0FA, 0xFF3AE2FF, 0xFFE2F0FA, 0xFF3AE2FF,
+                0xFFE2F0FA, 0xFF3AE2FF};
+        float[] gaps = new float[]{10f, 20f, 26f, 20f, 26f, 20f, 26f, 20f, 0f};
+        float total = 0f;
+        for (int i = 0; i < texts.length; i++) {
+            setText(pMono, sizes[i], colors[i], Paint.Align.LEFT);
+            total += pMono.measureText(texts[i]) + gaps[i];
+        }
+        float x = 1200f - total / 2f;
+        for (int i = 0; i < texts.length; i++) {
+            setText(pMono, sizes[i], colors[i], Paint.Align.LEFT);
+            c.drawText(texts[i], x, 108f, pMono);
+            x += pMono.measureText(texts[i]) + gaps[i];
+        }
 
         // GPS
         setText(pText, 21f, 0xFFFFFFFF, Paint.Align.LEFT);
@@ -337,7 +363,9 @@ public class HudView extends View {
         pFill.setColor(trackColor);
         c.drawRoundRect(rect, 9f, 9f, pFill);
 
-        float fillX = x0 + (x1 - x0) * Math.min(1f, Math.max(0f, state.speedKmh / 200f));
+        // 流光条改为转速表：0–8000 rpm
+        float rpm = obdFresh() ? Math.max(0f, state.obdRpm) : 0f;
+        float fillX = x0 + (x1 - x0) * Math.min(1f, Math.max(0f, rpm / 8000f));
         if (fillX > x0 + 1f) {
             rect.set(x0, y0, fillX, y1);
             pFill.setColor(fillColor);
@@ -438,31 +466,7 @@ public class HudView extends View {
             c.drawText("限速", 168f, 1048f, pReg);
         }
 
-        float kmX = state.limitKnown ? 320f : 168f;
-        float timeX = state.limitKnown ? 660f : 560f;
-        setText(pText, 76f, 0xFFFFFFFF, Paint.Align.LEFT);
-        spaced(c, "里程", kmX, 905f, pText, 7f);
-        String km = String.format(Locale.US, "%.1f", state.tripKm);
-        float kmSize = 100f;
-        setText(pMono, kmSize, WHITE, Paint.Align.LEFT);
-        while (pMono.measureText(km) > 250f && kmSize > 64f) {
-            kmSize -= 6f;
-            pMono.setTextSize(kmSize);
-        }
-        c.drawText(km, kmX, 1010f, pMono);
-        float kmw = pMono.measureText(km);
-        setText(pReg, 46f, 0xFFFFFFFF, Paint.Align.LEFT);
-        c.drawText("km", kmX + kmw + 14f, 1008f, pReg);
-
-        setText(pText, 76f, 0xFFFFFFFF, Paint.Align.LEFT);
-        spaced(c, "用时", timeX, 905f, pText, 7f);
-        float timeSize = 100f;
-        setText(pMono, timeSize, WHITE, Paint.Align.LEFT);
-        while (pMono.measureText(state.tripTime) > 300f && timeSize > 64f) {
-            timeSize -= 6f;
-            pMono.setTextSize(timeSize);
-        }
-        c.drawText(state.tripTime, timeX, 1010f, pMono);
+        drawTripStats(c, state.limitKnown ? 320f : 168f, state.limitKnown ? 660f : 560f);
     }
 
     private void drawSpeed(Canvas c) {
@@ -499,7 +503,9 @@ public class HudView extends View {
         setText(pMono, 19f, 0xFFFFFFFF, Paint.Align.LEFT);
         c.drawText("0", 64f, 794f, pMono);
         setText(pMono, 19f, 0xFFFFFFFF, Paint.Align.RIGHT);
-        c.drawText("200", 982f, 794f, pMono);
+        c.drawText("8000", 982f, 794f, pMono);
+        setText(pMono, 17f, 0xFF3AE2FF, Paint.Align.CENTER);
+        c.drawText("RPM", 520f, 794f, pMono);
 
         drawIntervalBar(c);
 
@@ -519,9 +525,16 @@ public class HudView extends View {
             c.drawText("限速", 168f, 1048f, pReg);
         }
 
-        // 里程 / 用时：放大并占满左下；无路牌时整体左移补位
-        float kmX = state.limitKnown ? 320f : 168f;
-        float timeX = state.limitKnown ? 660f : 560f;
+        // 里程 / 用时
+        drawTripStats(c, state.limitKnown ? 320f : 168f, state.limitKnown ? 660f : 560f);
+    }
+
+    private boolean obdFresh() {
+        return state.lastObdMs > 0L
+                && android.os.SystemClock.elapsedRealtime() - state.lastObdMs < 5000L;
+    }
+
+    private void drawTripStats(Canvas c, float kmX, float timeX) {
         setText(pText, 76f, 0xFFFFFFFF, Paint.Align.LEFT);
         spaced(c, "里程", kmX, 905f, pText, 7f);
         String km = String.format(Locale.US, "%.1f", state.tripKm);

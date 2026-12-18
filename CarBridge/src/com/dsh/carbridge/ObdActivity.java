@@ -57,6 +57,10 @@ public class ObdActivity extends Activity {
     private Button connectButton;
 
     private final Object[] values = new Object[8]; // speed,rpm,coolant,oil,fuelLevel,fuelRate,maf,voltage
+    private float tripFuelL = 0f;
+    private float tripKm = 0f;
+    private long lastTripMs = 0L;
+    private float avgFuel = 0f;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -158,6 +162,24 @@ public class ObdActivity extends Activity {
         dpams.topMargin = dp(10);
         root.addView(dataView, dpams);
 
+        Button reset = new Button(this);
+        reset.setText("平均油耗清零");
+        reset.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                tripFuelL = 0f;
+                tripKm = 0f;
+                avgFuel = 0f;
+                lastTripMs = 0L;
+                refreshData();
+            }
+        });
+        LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        rp.topMargin = dp(10);
+        root.addView(reset, rp);
+
         Button back = new Button(this);
         back.setText("返回桥接");
         back.setOnClickListener(new View.OnClickListener() {
@@ -208,9 +230,10 @@ public class ObdActivity extends Activity {
                 + "燃油液位   %6.1f %%\n"
                 + "燃油率     %6.2f L/h\n"
                 + "瞬时油耗   %6.1f L/100km\n"
+                + "平均油耗   %6.1f L/100km\n"
                 + "电瓶电压   %6.2f V\n",
                 speed, rpm, coolant, oil, fuelLevel, fuelRate,
-                consumption, voltage);
+                consumption, avgFuel, voltage);
         dataView.setText(text);
     }
 
@@ -406,6 +429,7 @@ public class ObdActivity extends Activity {
             sendAndRead(in, out, "ATSP0");
             status("OBD 已连接");
             int loop = 0;
+            long lastMs = 0L;
             while (running) {
                 Integer v;
                 v = query(in, out, "010D", 1);
@@ -426,6 +450,24 @@ public class ObdActivity extends Activity {
                     v = query(in, out, "0142", 2);
                     if (v != null) values[7] = v / 1000f;
                 }
+                long nowMs = android.os.SystemClock.elapsedRealtime();
+                float dt = lastMs == 0L ? 0f
+                        : Math.min(5f, (nowMs - lastMs) / 1000f);
+                lastMs = nowMs;
+                float speedNow = value(0);
+                float rateNow = value(5);
+                if (rateNow <= 0f && value(6) > 0f) {
+                    rateNow = value(6) * 3600f / (14.7f * 745f);
+                }
+                if (dt > 0f) {
+                    tripFuelL += rateNow * dt / 3600f;
+                    tripKm += speedNow * dt / 3600f;
+                }
+                if (tripKm > 0.01f) {
+                    avgFuel = tripFuelL / tripKm * 100f;
+                }
+                ObdStore.update(speedNow, value(1), value(2), value(7),
+                        avgFuel, value(4), rateNow);
                 final int currentLoop = loop;
                 ui.post(new Runnable() {
                     @Override

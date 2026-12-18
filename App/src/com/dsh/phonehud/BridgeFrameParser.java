@@ -24,6 +24,10 @@ final class BridgeFrameParser {
             if (ex == null) {
                 return false;
             }
+            if (key == 90001) {
+                parseObdData(ex, state);
+                return false;
+            }
             if (key == 65001) {
                 if (state.navVendorPref != 1) {
                     parseHookLights(ex, state);
@@ -294,6 +298,25 @@ final class BridgeFrameParser {
             parseNavState(ex, state);
         } catch (Throwable ignored) {
         }
+    }
+
+    private static void parseObdData(JSONObject ex, HudState state) {
+        state.obdSpeedKmh = getFloat(ex, "OBD_SPEED");
+        state.obdRpm = getFloat(ex, "OBD_RPM");
+        state.obdCoolantC = getFloat(ex, "OBD_COOLANT");
+        state.obdVoltageV = getFloat(ex, "OBD_VOLTAGE");
+        state.obdAvgFuelL100 = getFloat(ex, "OBD_AVG_FUEL");
+        state.lastObdMs = android.os.SystemClock.elapsedRealtime();
+    }
+
+    static float getFloat(JSONObject object, String key) {
+        try {
+            Object value = object.opt(key);
+            if (value instanceof Number) return ((Number) value).floatValue();
+            if (value != null) return Float.parseFloat(String.valueOf(value).trim());
+        } catch (Throwable ignored) {
+        }
+        return 0f;
     }
 
     private static void parseNavState(JSONObject ex, HudState state) {
