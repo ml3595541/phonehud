@@ -414,6 +414,21 @@ public class HudView extends View {
         pStroke.setStrokeWidth(2f);
         rect.set(x0, y0, x1, y1);
         c.drawRoundRect(rect, 14f, 14f, pStroke);
+
+        // 实时转速数值显示在当前光斑正下方：个位数 + 小数，单位 ×1000 RPM
+        String rpmText = String.format(Locale.US, "%.1f", rpm / 1000f);
+        String rpmUnit = "×1000 RPM";
+        setText(pMono, 42f, 0xFFFFFFFF, Paint.Align.LEFT);
+        float rw = pMono.measureText(rpmText);
+        setText(pText, 18f, 0xFFA8C0D0, Paint.Align.LEFT);
+        float uw = pText.measureText(rpmUnit);
+        float total = rw + 10f + uw;
+        float tx = Math.max(70f, Math.min(970f - total, fillX - total / 2f));
+        setText(pMono, 42f, 0xFFFFFFFF, Paint.Align.LEFT);
+        c.drawText(rpmText, tx, 818f, pMono);
+        setText(pText, 18f, 0xFFA8C0D0, Paint.Align.LEFT);
+        c.drawText(rpmUnit, tx + rw + 10f, 818f, pText);
+
         postInvalidateOnAnimation();
     }
 
@@ -520,8 +535,7 @@ public class HudView extends View {
         c.drawText("0", 64f, 802f, pMono);
         setText(pMono, 22f, 0xFFFFFFFF, Paint.Align.RIGHT);
         c.drawText("8000", 982f, 802f, pMono);
-        setText(pMono, 17f, 0xFF3AE2FF, Paint.Align.CENTER);
-        c.drawText("RPM", 520f, 802f, pMono);
+        // 实时转速数值在转速条下方显示。
 
         drawIntervalBar(c);
 
