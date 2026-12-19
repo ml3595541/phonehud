@@ -306,10 +306,32 @@ final class BridgeFrameParser {
         state.obdCoolantC = getFloat(ex, "OBD_COOLANT");
         state.obdVoltageV = getFloat(ex, "OBD_VOLTAGE");
         state.obdAvgFuelL100 = getFloat(ex, "OBD_AVG_FUEL");
+        state.obdFuelRateLph = getFloat(ex, "OBD_FUEL_RATE");
+        state.obdFuelLevelPct = getFloat(ex, "OBD_FUEL_LEVEL");
+        state.obdMapKpa = getFloat(ex, "OBD_MAP");
+        state.obdIatC = getFloat(ex, "OBD_IAT");
+        state.obdAmbientC = getFloat(ex, "OBD_AMBIENT");
+        state.obdCabinC = getFloat(ex, "OBD_CABIN");
+        for (int i = 0; i < 4; i++) {
+            state.obdTpmsKpa[i] = getFloat(ex, "OBD_TPMS_P" + (i + 1));
+            state.obdTpmsTempC[i] = getFloat(ex, "OBD_TPMS_T" + (i + 1));
+        }
         float maxRpm = getFloat(ex, "OBD_RPM_MAX");
         if (maxRpm > 1000f && maxRpm < 20000f) {
             state.obdRpmMax = maxRpm;
         }
+        state.obdSpeedValid = "true".equalsIgnoreCase(String.valueOf(ex.opt("OBD_SPEED_VALID")));
+        state.obdRpmValid = "true".equalsIgnoreCase(String.valueOf(ex.opt("OBD_RPM_VALID")));
+        state.obdCoolantValid = "true".equalsIgnoreCase(String.valueOf(ex.opt("OBD_COOLANT_VALID")));
+        state.obdVoltageValid = "true".equalsIgnoreCase(String.valueOf(ex.opt("OBD_VOLTAGE_VALID")));
+        state.obdAvgValid = "true".equalsIgnoreCase(String.valueOf(ex.opt("OBD_AVG_VALID")));
+        state.obdFuelRateValid = "true".equalsIgnoreCase(String.valueOf(ex.opt("OBD_FUEL_RATE_VALID")));
+        state.obdFuelLevelValid = "true".equalsIgnoreCase(String.valueOf(ex.opt("OBD_FUEL_LEVEL_VALID")));
+        state.obdMapValid = "true".equalsIgnoreCase(String.valueOf(ex.opt("OBD_MAP_VALID")));
+        state.obdIatValid = "true".equalsIgnoreCase(String.valueOf(ex.opt("OBD_IAT_VALID")));
+        state.obdAmbientValid = "true".equalsIgnoreCase(String.valueOf(ex.opt("OBD_AMBIENT_VALID")));
+        state.obdCabinValid = "true".equalsIgnoreCase(String.valueOf(ex.opt("OBD_CABIN_VALID")));
+        state.obdTpmsValid = "true".equalsIgnoreCase(String.valueOf(ex.opt("OBD_TPMS_VALID")));
         state.lastObdMs = android.os.SystemClock.elapsedRealtime();
     }
 

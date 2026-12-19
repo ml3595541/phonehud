@@ -294,34 +294,71 @@ public class HudView extends View {
 
         }
 
-        // 顶部数据栏：从中间开始的渐变底色
-        rect.set(560f, 18f, 1840f, 140f);
-        pFill.setShader(new LinearGradient(560f, 0f, 1840f, 0f,
+        // 顶部数据栏：只显示有数据的 OBD 项，并让组居中
+        boolean obd = obdFresh();
+        List<String> texts = new ArrayList<>();
+        List<Float> sizes = new ArrayList<>();
+        List<Integer> colors = new ArrayList<>();
+        List<Float> gaps = new ArrayList<>();
+        // 时间在最左，之后依次是车内外温度、燃油液位、油耗、电压、水温。
+        texts.add(state.clock); sizes.add(58f); colors.add(0xFFE2F0FA); gaps.add(10f);
+        texts.add("/"); sizes.add(58f); colors.add(0xFF3AE2FF); gaps.add(10f);
+        if (obd) {
+            StringBuilder env = new StringBuilder();
+            if (state.obdCabinValid) {
+                env.append(String.format(Locale.US, "内%.0f°", state.obdCabinC));
+            }
+            if (state.obdAmbientValid) {
+                if (env.length() > 0) env.append(' ');
+                env.append(String.format(Locale.US, "外%.0f°", state.obdAmbientC));
+            }
+            if (env.length() > 0) {
+                texts.add(env.toString());
+                sizes.add(58f); colors.add(0xFFE2F0FA); gaps.add(10f);
+                texts.add("/"); sizes.add(58f); colors.add(0xFF3AE2FF); gaps.add(10f);
+            }
+        }
+        if (obd && state.obdAvgValid) {
+            texts.add(String.format(Locale.US, "%.1f", state.obdAvgFuelL100));
+            sizes.add(58f); colors.add(0xFFE2F0FA); gaps.add(10f);
+            texts.add("L/100km"); sizes.add(26f); colors.add(0xFFA8C0D0); gaps.add(10f);
+            texts.add("/"); sizes.add(58f); colors.add(0xFF3AE2FF); gaps.add(10f);
+        } else if (obd && state.obdFuelRateValid) {
+            texts.add(String.format(Locale.US, "%.1f", state.obdFuelRateLph));
+            sizes.add(58f); colors.add(0xFFE2F0FA); gaps.add(10f);
+            texts.add("L/h"); sizes.add(26f); colors.add(0xFFA8C0D0); gaps.add(10f);
+            texts.add("/"); sizes.add(58f); colors.add(0xFF3AE2FF); gaps.add(10f);
+        }
+        if (obd && state.obdVoltageValid) {
+            texts.add(String.format(Locale.US, "%.1fV", state.obdVoltageV));
+            sizes.add(58f); colors.add(0xFFE2F0FA); gaps.add(10f);
+            texts.add("/"); sizes.add(58f); colors.add(0xFF3AE2FF); gaps.add(10f);
+        }
+        if (obd && state.obdCoolantValid) {
+            texts.add(String.format(Locale.US, "%.0f°C", state.obdCoolantC));
+            sizes.add(58f); colors.add(0xFFE2F0FA); gaps.add(10f);
+            texts.add("/"); sizes.add(58f); colors.add(0xFF3AE2FF); gaps.add(10f);
+        }
+        if (!texts.isEmpty()) {
+            gaps.set(gaps.size() - 1, 0f);
+        }
+        float total = 0f;
+        for (int i = 0; i < texts.size(); i++) {
+            setText(pMono, sizes.get(i), colors.get(i), Paint.Align.LEFT);
+            total += pMono.measureText(texts.get(i)) + gaps.get(i);
+        }
+        float half = Math.max(300f, total / 2f + 100f);
+        rect.set(1200f - half, 18f, 1200f + half, 140f);
+        pFill.setShader(new LinearGradient(1200f - half, 0f, 1200f + half, 0f,
                 new int[]{0x00125069, 0x6E125069, 0x00125069},
                 new float[]{0f, 0.5f, 1f}, Shader.TileMode.CLAMP));
         c.drawRect(rect, pFill);
         pFill.setShader(null);
-
-        boolean obd = obdFresh();
-        String avg = obd ? String.format(Locale.US, "%.1f", state.obdAvgFuelL100) : "--";
-        String volt = obd ? String.format(Locale.US, "%.1fV", state.obdVoltageV) : "--V";
-        String temp = obd ? String.format(Locale.US, "%.0f°C", state.obdCoolantC) : "--°C";
-        String[] texts = new String[]{avg, "L/100km", "/", state.clock, "/", volt, "/", temp, "/"};
-        float[] sizes = new float[]{58f, 26f, 58f, 58f, 58f, 58f, 58f, 58f, 58f};
-        int[] colors = new int[]{0xFFE2F0FA, 0xFFA8C0D0, 0xFF3AE2FF,
-                0xFFE2F0FA, 0xFF3AE2FF, 0xFFE2F0FA, 0xFF3AE2FF,
-                0xFFE2F0FA, 0xFF3AE2FF};
-        float[] gaps = new float[]{10f, 20f, 26f, 20f, 26f, 20f, 26f, 20f, 0f};
-        float total = 0f;
-        for (int i = 0; i < texts.length; i++) {
-            setText(pMono, sizes[i], colors[i], Paint.Align.LEFT);
-            total += pMono.measureText(texts[i]) + gaps[i];
-        }
         float x = 1200f - total / 2f;
-        for (int i = 0; i < texts.length; i++) {
-            setText(pMono, sizes[i], colors[i], Paint.Align.LEFT);
-            c.drawText(texts[i], x, 108f, pMono);
-            x += pMono.measureText(texts[i]) + gaps[i];
+        for (int i = 0; i < texts.size(); i++) {
+            setText(pMono, sizes.get(i), colors.get(i), Paint.Align.LEFT);
+            c.drawText(texts.get(i), x, 108f, pMono);
+            x += pMono.measureText(texts.get(i)) + gaps.get(i);
         }
 
         // GPS
@@ -362,6 +399,7 @@ public class HudView extends View {
     }
 
     private void drawSpeedScaleFlow(Canvas c) {
+        if (!rpmValid()) return;
         float x0 = 70f;
         float x1 = 970f;
         float y0 = 748f;
@@ -546,13 +584,14 @@ public class HudView extends View {
         setText(pReg, 46f, 0xFFFFFFFF, Paint.Align.LEFT);
         c.drawText("km/h", 64f + w + 22f, 688f, pReg);
 
-        // 流光刻度
-        drawSpeedScaleFlow(c);
-        setText(pMono, 22f, 0xFFFFFFFF, Paint.Align.LEFT);
-        c.drawText("0", 64f, 802f, pMono);
-        setText(pMono, 22f, 0xFFFFFFFF, Paint.Align.RIGHT);
-        c.drawText(String.valueOf(Math.round(rpmMax())), 982f, 802f, pMono);
-        // 实时转速数值在转速条下方显示。
+        // 有 OBD 转速时才显示转速表；没有数据时隐藏
+        if (rpmValid()) {
+            drawSpeedScaleFlow(c);
+            setText(pMono, 22f, 0xFFFFFFFF, Paint.Align.LEFT);
+            c.drawText("0", 64f, 802f, pMono);
+            setText(pMono, 22f, 0xFFFFFFFF, Paint.Align.RIGHT);
+            c.drawText(String.valueOf(Math.round(rpmMax())), 982f, 802f, pMono);
+        }
 
         drawIntervalBar(c);
 
@@ -576,6 +615,10 @@ public class HudView extends View {
         drawTripStats(c, state.limitKnown ? 320f : 168f, state.limitKnown ? 660f : 560f);
     }
 
+    private boolean rpmValid() {
+        return obdFresh() && state.obdRpmValid;
+    }
+
     private float rpmMax() {
         return state.obdRpmMax > 1000f && state.obdRpmMax < 20000f
                 ? state.obdRpmMax : 6500f;
@@ -587,29 +630,120 @@ public class HudView extends View {
     }
 
     private void drawTripStats(Canvas c, float kmX, float timeX) {
+        // 每 15 秒切换一组：里程+胎压 / 行驶时间+剩余油量。
+        boolean first = ((android.os.SystemClock.elapsedRealtime() / 15000L) & 1L) == 0L;
+        boolean showTime = !first;
         setText(pText, 76f, 0xFFFFFFFF, Paint.Align.LEFT);
-        spaced(c, "里程", kmX, 905f, pText, 7f);
-        String km = String.format(Locale.US, "%.1f", state.tripKm);
-        float kmSize = 100f;
-        setText(pMono, kmSize, WHITE, Paint.Align.LEFT);
-        while (pMono.measureText(km) > 250f && kmSize > 64f) {
-            kmSize -= 6f;
-            pMono.setTextSize(kmSize);
+        spaced(c, showTime ? "用时" : "里程", kmX, 905f, pText, 7f);
+        String value = showTime
+                ? state.tripTime
+                : String.format(Locale.US, "%.1f", state.tripKm);
+        float valueSize = 100f;
+        setText(pMono, valueSize, WHITE, Paint.Align.LEFT);
+        while (pMono.measureText(value) > 250f && valueSize > 64f) {
+            valueSize -= 6f;
+            pMono.setTextSize(valueSize);
         }
-        c.drawText(km, kmX, 1010f, pMono);
-        float kmw = pMono.measureText(km);
-        setText(pReg, 46f, 0xFFFFFFFF, Paint.Align.LEFT);
-        c.drawText("km", kmX + kmw + 14f, 1008f, pReg);
+        c.drawText(value, kmX, 1010f, pMono);
+        if (!showTime) {
+            float kw = pMono.measureText(value);
+            setText(pReg, 46f, 0xFFFFFFFF, Paint.Align.LEFT);
+            c.drawText("km", kmX + kw + 14f, 1008f, pReg);
+        }
 
-        setText(pText, 76f, 0xFFFFFFFF, Paint.Align.LEFT);
-        spaced(c, "用时", timeX, 905f, pText, 7f);
-        float timeSize = 100f;
-        setText(pMono, timeSize, WHITE, Paint.Align.LEFT);
-        while (pMono.measureText(state.tripTime) > 300f && timeSize > 64f) {
-            timeSize -= 6f;
-            pMono.setTextSize(timeSize);
+        if (first) {
+            drawTirePressure(c, timeX);
+        } else {
+            drawFuelLevel(c, timeX);
         }
-        c.drawText(state.tripTime, timeX, 1010f, pMono);
+    }
+
+    private void drawFuelLevel(Canvas c, float x) {
+        setText(pText, 76f, 0xFFFFFFFF, Paint.Align.LEFT);
+        spaced(c, "剩余油量", x, 905f, pText, 7f);
+        String value = state.obdFuelLevelValid
+                ? String.format(Locale.US, "%.0f%%", state.obdFuelLevelPct)
+                : "--";
+        setText(pMono, 100f, WHITE, Paint.Align.LEFT);
+        c.drawText(value, x, 1010f, pMono);
+    }
+
+    private void drawTirePressure(Canvas c, float x) {
+        if (!obdFresh() || !state.obdTpmsValid) {
+            setText(pMono, 100f, MUTED, Paint.Align.CENTER);
+            c.drawText("--", x + 183f, 980f, pMono);
+            return;
+        }
+        // 竖置简易底盘：车身/传动轴/后桥 + 四轮；胎压数字在轮胎外侧。
+        setText(pMono, 38f, WHITE, Paint.Align.CENTER);
+        Paint.FontMetrics fm = pMono.getFontMetrics();
+        float labelBaselineOffset = -(fm.ascent + fm.descent) / 2f;
+
+        pFill.setColor(0xFF0F1D27);
+        rect.set(x + 161f, 860f, x + 205f, 920f);
+        c.drawRoundRect(rect, 10f, 10f, pFill);
+        pStroke.setColor(0xFF3E7088);
+        pStroke.setStrokeWidth(3f);
+        c.drawRoundRect(rect, 10f, 10f, pStroke);
+
+        pStroke.setColor(0xFF315A6E);
+        pStroke.setStrokeWidth(8f);
+        c.drawLine(x + 138f, 885f, x + 228f, 885f, pStroke);
+        c.drawLine(x + 138f, 1005f, x + 228f, 1005f, pStroke);
+
+        pStroke.setStrokeWidth(6f);
+        c.drawLine(x + 183f, 920f, x + 183f, 1005f, pStroke);
+
+        pFill.setColor(0xFF142632);
+        rect.set(x + 167f, 989f, x + 199f, 1021f);
+        c.drawOval(rect, pFill);
+        pStroke.setStrokeWidth(3f);
+        c.drawOval(rect, pStroke);
+
+        drawTire(c, x + 102f, 850f, state.obdTpmsKpa[0]);
+        drawTire(c, x + 228f, 850f, state.obdTpmsKpa[1]);
+        drawTire(c, x + 102f, 970f, state.obdTpmsKpa[2]);
+        drawTire(c, x + 228f, 970f, state.obdTpmsKpa[3]);
+
+        drawTireLabel(c, x - 20f, 861f, state.obdTpmsKpa[0], labelBaselineOffset);
+        drawTireLabel(c, x + 286f, 861f, state.obdTpmsKpa[1], labelBaselineOffset);
+        drawTireLabel(c, x - 20f, 981f, state.obdTpmsKpa[2], labelBaselineOffset);
+        drawTireLabel(c, x + 286f, 981f, state.obdTpmsKpa[3], labelBaselineOffset);
+    }
+
+    private void drawTire(Canvas c, float x, float y, float kpa) {
+        float bar = kpa / 100f;
+        pFill.setColor(tireColor(bar));
+        rect.set(x, y, x + 36f, y + 70f);
+        c.drawRoundRect(rect, 9f, 9f, pFill);
+        pStroke.setColor(0xDC081016);
+        pStroke.setStrokeWidth(2f);
+        c.drawRoundRect(rect, 9f, 9f, pStroke);
+        pStroke.setColor(0x50081016);
+        pStroke.setStrokeWidth(1f);
+        for (float yy = y + 11f; yy + 1f < y + 61f; yy += 8f) {
+            c.drawLine(x + 7f, yy, x + 29f, yy, pStroke);
+        }
+    }
+
+    private void drawTireLabel(Canvas c, float x, float y, float kpa, float baselineOffset) {
+        float bar = kpa / 100f;
+        int color = tireColor(bar);
+        pFill.setColor(0xF2070E14);
+        rect.set(x, y, x + 100f, y + 48f);
+        c.drawRoundRect(rect, 12f, 12f, pFill);
+        pStroke.setColor(color);
+        pStroke.setStrokeWidth(2f);
+        c.drawRoundRect(rect, 12f, 12f, pStroke);
+        setText(pMono, 38f, WHITE, Paint.Align.CENTER);
+        c.drawText(String.format(Locale.US, "%.2f", bar),
+                x + 50f, y + 24f + baselineOffset, pMono);
+    }
+
+    private int tireColor(float bar) {
+        if (bar < 2.0f || bar > 2.8f) return RED;
+        if (bar < 2.2f) return AMBER;
+        return GREEN;
     }
 
     private boolean intervalOn() {

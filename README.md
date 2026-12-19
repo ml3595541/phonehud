@@ -1,8 +1,8 @@
 # PhoneHUD：闲置手机变身车载 HUD
 
-> 3.5.7 正式版 · 把吃灰的 Android 手机变成一块车载抬头显示：车速、导航、红绿灯读秒、前方路况，一屏显示。
+> 3.5.33 正式版 · 把吃灰的 Android 手机变成一块车载抬头显示：车速、导航、红绿灯读秒、前方路况，一屏显示。
 
-[![Release](https://img.shields.io/badge/release-3.5.7-3AE2FF)](https://github.com/ml3595541/phonehud/releases/tag/v3.5.7)
+[![Release](https://img.shields.io/badge/release-3.5.33-3AE2FF)](https://github.com/ml3595541/phonehud/tree/main/release)
 [![Android](https://img.shields.io/badge/Android-7.0%2B-3DDC84)](https://developer.android.com/)
 [![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
@@ -10,46 +10,21 @@
 
 完整更新记录：[CHANGELOG.md](CHANGELOG.md)
 
-## 本次 3.5.7 更新
+## 本次 3.5.33 更新
 
-- 修复 Android 12+ 上 OBD 连接 SecurityException（取消无权限的 cancelDiscovery）；
-- HUD 蓝牙源同样修复；
-- HUD 与 CarBridge 统一为 3.5.7；
-- 实时转速改为实际 RPM，单位 RPM；
-- 转速条按 50%/75% 分绿/黄/红，光斑同步变色；
-- 光斑缩小；最大转速在 OBD 页设置并转发给 HUD；
-- 转速光斑正下方显示实时转速，个位数+小数，单位 ×1000 RPM；
-- HUD 与 CarBridge 统一为 3.5.5；
-- 转速条加粗、加刻度、当前 RPM 加粗光斑；
-- 演示车道每 3 秒循环 1–4 车道和转弯/靠左/靠右；
-- HUD 与 CarBridge 统一为 3.5.4；
-- 演示模式增加红绿灯、多车道演示；
-- 演示时双击速度区域切换巡航/导航；
-- HUD 与 CarBridge 统一为 3.5.3；
-- 演示模式填满全部 OBD UI：平均油耗、电压、水温、转速、车速；
-- 顶部数据栏和转速表演示时不再显示空值；
-- HUD 与 CarBridge 统一为 3.5.2；
-- HUD 顶部改为“平均油耗 / 时间 / 电压 / 水温”渐变数据栏；
-- 分隔符 `/`、统一字号、底部对齐；
-- 流光车速条改为 0–8000 RPM 转速表；
-- OBD 平均油耗、车速、电压、水温转发给 HUD；
-- 车机端新增 OBD 数据页，支持经典蓝牙 ELM327；
-- 读取车速、转速、水温、油温、燃油液位、燃油率、瞬时油耗和电压；
-- 手机端与车机端统一为 3.5.1；
-- 包含 Android 12 蓝牙权限修复、本机广播车速修复、红绿灯不强制切巡航；
-- 修复本机广播模式车速恒为 0；
-- 红绿灯帧不再强制切换巡航界面；
-- 修复 Android 12 上 CarBridge 蓝牙服务缺少权限时的崩溃风险；
-- 等待数据页也显示车速，车机速度优先，暂缺时用 GPS；
-- 红灯归零后直接转绿灯，不再先显示黄灯；
-- 本机广播补解析昼夜 `10019`，无数据时按本地时间自动切换；
-- 设置页面顶部新增“崩溃 / 闪退日志”按钮，直接查看/分享日志；
-- 修复等待数据页与巡航页来回跳：`60021` 只有在确认巡航后才切换；
-- 修复 `drawLights` 红绿灯列表并发越界导致的闪退；
-- 设置新增“崩溃 / 闪退日志”和“分享日志”；
-- 车机连接后速度只用车机数据，未连接才用 GPS；
-- 用时改用单调时钟，不再受系统校时影响；
-- 优化本地 TCP 超长行和异常 `lightsData` 解析。
+- HUD 胎压面板：竖置简易底盘，四轮、前后轴、中央车身、传动轴和差速器；
+- 去掉“胎压”标题，胎压数字放大到 38px，放在四个轮胎外侧；
+- 中央车身缩小一半，传动轴仍保持连接；
+- 左侧里程/用时、右侧胎压/剩余油量各 15 秒轮换；
+- 时间行保持 24 小时制；时间、车内/车外温度、油耗、电压、水温居中显示；
+- CarBridge 3.5.30 采集标准 OBD 与奇瑞专属 Mode 22 数据，详见 [docs/OBD_DATA.md](docs/OBD_DATA.md)；
+- 完整历史更新见 [CHANGELOG.md](CHANGELOG.md)。
+
+### OBD 采集了什么
+
+标准 OBD Mode 01：车速 `010D`、转速 `010C`、冷却液 `0105`、燃油液位 `012F`、电压 `0142`、MAP `010B`、IAT `010F`、负荷 `0104`、节气门 `0111`、车外温度 `0146`。
+
+奇瑞专属 / 非标准 Mode 22：`7E0/7E8 22 010D` 机油温度、`740/750 22 3404–340B` 胎压/胎温、`74B/75B 22 6802/6803` 空调车外/车内温度。部分数据仅适用奇瑞车型，详见 [docs/OBD_DATA.md](docs/OBD_DATA.md)。
 
 PhoneHUD 由两个 App 组成：
 
@@ -202,19 +177,18 @@ Release 里附带最新魔改包：
 
 ### 1. 安装
 
-从 [Releases](https://github.com/ml3595541/phonehud/releases/tag/v3.5.7) 下载：
+从仓库 [release/](release/) 下载：
 
-- [PhoneHUD-3.5.7.apk](https://github.com/ml3595541/phonehud/releases/download/v3.5.7/PhoneHUD-3.5.7.apk) → 手机
-- [CarBridge-3.5.7.apk](https://github.com/ml3595541/phonehud/releases/download/v3.5.7/CarBridge-3.5.7.apk) → 车机
-- [正式版打包下载](https://github.com/ml3595541/phonehud/releases/download/v3.5.7/PhoneHUD-3.5.7-official.zip)（两个 APK + 使用说明 + 热点模块）
+- [PhoneHUD-3.5.33.apk](release/PhoneHUD-3.5.33.apk) → 手机
+- [CarBridge-3.5.30.apk](release/CarBridge-3.5.30.apk) → 车机
 - [高德车机版9.5红绿灯巡航v3版](https://github.com/ml3595541/phonehud/releases/download/v3.0.0/Amap-9.5-CruiseLights-v3.apk)（巡航红绿灯多方向，需卸载原猴哥包）
 - [热点模块 PhoneHUD-Hotspot-WorkingCycle](https://github.com/ml3595541/phonehud/releases/download/v3.5.7/PhoneHUD-Hotspot-WorkingCycle.zip)（Magisk，开机自动热点；SSID `SnownyCC`，密码 `28542874`）
 
 或：
 
 ```bash
-adb install -r 正式版/手机端HUD-3.3.2.apk
-adb install -r 正式版/车机桥接插件-3.0.3.apk
+adb install -r release/PhoneHUD-3.5.33.apk
+adb install -r release/CarBridge-3.5.30.apk
 ```
 
 ### 2. 手机开热点

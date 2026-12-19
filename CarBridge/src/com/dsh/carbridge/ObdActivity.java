@@ -5,9 +5,7 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothDevice;
-import android.bluetooth.BluetoothSocket;
 import android.content.Context;
-import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Typeface;
 import android.os.Build;
@@ -16,74 +14,63 @@ import android.os.Handler;
 import android.os.Looper;
 import android.view.View;
 import android.widget.Button;
+import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
-import java.io.ByteArrayOutputStream;
-import java.io.InputStream;
-import java.io.OutputStream;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
-import java.util.UUID;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
-/**
- * 车机端 OBD 页面：连接 ELM327 蓝牙适配器，读取并显示常用 OBD 数据。
- * 使用经典蓝牙 SPP；不支持 BLE-only 适配器。
- */
+/** OBD 页面：只做 UI 和设备选择，后台连接/轮询由 ObdManager 负责。 */
 public class ObdActivity extends Activity {
 
     private static final int REQ_BT = 2101;
-    private static final UUID SPP_UUID =
-            UUID.fromString("00001101-0000-1000-8000-00805F9B34FB");
 
     private final Handler ui = new Handler(Looper.getMainLooper());
     private BluetoothAdapter adapter;
     private BluetoothDevice device;
-    private BluetoothSocket socket;
-    private volatile boolean running;
-    private Thread pollThread;
     private boolean pendingPick;
-
+    private boolean pendingConnect;
+    private CheckBox autoConnect;
     private TextView statusView;
     private TextView dataView;
     private Button deviceButton;
     private Button connectButton;
-
-    private final Object[] values = new Object[8]; // speed,rpm,coolant,oil,fuelLevel,fuelRate,maf,voltage
-    private float tripFuelL = 0f;
-    private float tripKm = 0f;
-    private long lastTripMs = 0L;
-    private float avgFuel = 0f;
     private float rpmMax = 6500f;
+
+    private final Runnable refresh = new Runnable() {
+        @Override
+        public void run() {
+            refreshUi();
+            ui.postDelayed(this, 500L);
+        }
+    };
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        getWindow().setBackgroundDrawableResource(android.R.color.black);
         adapter = BluetoothAdapter.getDefaultAdapter();
-        buildUi();
-        String saved = getSharedPreferences("carbridge", MODE_PRIVATE)
-                .getString("obdMac", "");
-        if (!saved.isEmpty()) {
-            try {
-                if (adapter != null) device = adapter.getRemoteDevice(saved);
-            } catch (Throwable ignored) {
-            }
-        }
         rpmMax = getSharedPreferences("carbridge", MODE_PRIVATE)
                 .getFloat("obdRpmMax", 6500f);
         if (rpmMax < 1000f || rpmMax > 20000f) rpmMax = 6500f;
         ObdStore.rpmMax = rpmMax;
+        String mac = getSharedPreferences("carbridge", MODE_PRIVATE)
+                .getString("obdMac", "");
+        if (!mac.isEmpty()) {
+            try {
+                if (adapter != null) device = adapter.getRemoteDevice(mac);
+                ObdManager.device = device;
+            } catch (Throwable ignored) {
+            }
+        }
+        buildUi();
         updateDeviceButton();
-        refreshData();
+        refreshUi();
     }
 
     private void buildUi() {
@@ -113,7 +100,7 @@ public class ObdActivity extends Activity {
 
         TextView hint = new TextView(this);
         hint.setText("经典蓝牙 ELM327：先在系统蓝牙里配对 OBD 适配器，再在这里选择。\n"
-                + "支持车速、转速、水温、油温、燃油液位、燃油率、油耗估算。");
+                + "车速/转速实时读取；基础数据约 5 秒一次，胎压/空调约 10 秒一次。");
         hint.setTextColor(0xFFA8C0D0);
         hint.setTextSize(13f);
         hint.setPadding(0, 0, 0, dp(10));
@@ -134,10 +121,19 @@ public class ObdActivity extends Activity {
         connectButton.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                if (running) {
-                    disconnect();
+                if (ObdManager.isRunning()) {
+                    ObdManager.stop(true); // 手动断开：本进程不再自动重连
+                    refreshUi();
                 } else {
-                    connect();
+                    if (!ensureBtPermission()) {
+                        pendingConnect = true;
+                        return;
+                    }
+                    if (device == null) {
+                        pickDevice();
+                        return;
+                    }
+                    ObdManager.start(ObdActivity.this, device, false);
                 }
             }
         });
@@ -167,13 +163,30 @@ public class ObdActivity extends Activity {
                     getSharedPreferences("carbridge", MODE_PRIVATE).edit()
                             .putFloat("obdRpmMax", vmax).apply();
                     toast("最大转速已保存：" + vmax + " RPM");
-                    refreshData();
                 } catch (Throwable t) {
                     toast("请输入有效数字");
                 }
             }
         });
         root.addView(saveMax);
+
+        autoConnect = new CheckBox(this);
+        autoConnect.setText("启动 CarBridge 后自动连接 OBD");
+        autoConnect.setTextColor(0xFFECF6FF);
+        autoConnect.setTextSize(15f);
+        autoConnect.setChecked(getSharedPreferences("carbridge", MODE_PRIVATE)
+                .getBoolean("obdAutoConnect", true));
+        autoConnect.setOnCheckedChangeListener(new android.widget.CompoundButton.OnCheckedChangeListener() {
+            @Override
+            public void onCheckedChanged(android.widget.CompoundButton buttonView, boolean isChecked) {
+                getSharedPreferences("carbridge", MODE_PRIVATE).edit()
+                        .putBoolean("obdAutoConnect", isChecked).apply();
+                if (isChecked) {
+                    ObdManager.startAuto(ObdActivity.this);
+                }
+            }
+        });
+        root.addView(autoConnect);
 
         statusView = new TextView(this);
         statusView.setText("未连接");
@@ -205,11 +218,8 @@ public class ObdActivity extends Activity {
         reset.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                tripFuelL = 0f;
-                tripKm = 0f;
-                avgFuel = 0f;
-                lastTripMs = 0L;
-                refreshData();
+                ObdManager.resetTrip();
+                refreshUi();
             }
         });
         LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(
@@ -226,11 +236,7 @@ public class ObdActivity extends Activity {
                 finish();
             }
         });
-        LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT);
-        bp.topMargin = dp(12);
-        root.addView(back, bp);
+        root.addView(back);
 
         setContentView(scroll);
     }
@@ -243,45 +249,113 @@ public class ObdActivity extends Activity {
         return d;
     }
 
-    private void refreshData() {
-        float speed = value(0);
-        float rpm = value(1);
-        float coolant = value(2);
-        float oil = value(3);
-        float fuelLevel = value(4);
-        float fuelRate = value(5);
-        float maf = value(6);
-        float voltage = value(7);
-        float consumption = -1f;
-        if (fuelRate > 0f && speed > 2f) {
-            consumption = fuelRate / speed * 100f;
-        } else if (maf > 0f && speed > 2f) {
-            // 汽油理论空燃比 14.7，汽油密度约 745 g/L
-            float lph = maf * 3600f / (14.7f * 745f);
-            consumption = lph / speed * 100f;
+    private void refreshUi() {
+        if (statusView == null) return;
+        String st = ObdManager.status;
+        if (ObdManager.isConnected() && ObdManager.fastHz > 0f) {
+            st += String.format(Locale.US, " · 车速/转速 %.1fHz", ObdManager.fastHz);
         }
+        statusView.setText(st);
+        statusView.setTextColor(ObdManager.isConnected() ? 0xFF3AE2FF : 0xFFFFBA28);
+        connectButton.setText(ObdManager.isRunning() ? "断开 OBD" : "连接 OBD");
+        refreshData();
+    }
+
+    private void refreshData() {
+        float speed = ObdManager.value(0);
+        float rpm = ObdManager.value(1);
+        float coolant = ObdManager.value(2);
+        float oil = ObdManager.value(3);
+        float fuelLevel = ObdManager.value(4);
+        float voltage = ObdManager.value(7);
+        float map = ObdManager.value(8);
+        float iat = ObdManager.value(9);
+        float load = ObdManager.value(10);
+        float throttle = ObdManager.value(11);
+        float hvacAmbient = ObdManager.value(22);
+        float cabin = ObdManager.value(21);
+        float currentRate = ObdManager.currentFuelRate;
+        float consumption = -1f;
+        if (currentRate > 0f && speed > 2f) {
+            consumption = currentRate / speed * 100f;
+        }
+        String noData = "未获取到数据";
+        String coolantText = ObdManager.values[2] != null
+                ? String.format(Locale.US, "%6.1f °C", coolant) : noData;
+        String oilText = ObdManager.values[3] != null
+                ? String.format(Locale.US, "%6.1f °C", oil) : noData;
+        String fuelLevelText = ObdManager.values[4] != null
+                ? String.format(Locale.US, "%6.1f %%", fuelLevel) : noData;
+        String fuelRateText = currentRate > 0f
+                ? String.format(Locale.US, "%6.2f L/h", currentRate) : noData;
+        String instantText = consumption >= 0f
+                ? String.format(Locale.US, "%6.1f L/100km", consumption) : noData;
+        String avgText = currentRate > 0f && speed > 2f && ObdManager.tripKm > 0.1f
+                ? String.format(Locale.US, "%6.1f L/100km", ObdManager.avgFuel) : noData;
+        String voltageText = ObdManager.values[7] != null
+                ? String.format(Locale.US, "%6.2f V", voltage) : noData;
+        String mapText = ObdManager.values[8] != null
+                ? String.format(Locale.US, "%6.1f kPa", map) : noData;
+        String iatText = ObdManager.values[9] != null
+                ? String.format(Locale.US, "%6.1f °C", iat) : noData;
+        String loadText = ObdManager.values[10] != null
+                ? String.format(Locale.US, "%6.1f %%", load) : noData;
+        String throttleText = ObdManager.values[11] != null
+                ? String.format(Locale.US, "%6.1f %%", throttle) : noData;
+        float outside = ObdManager.values[12] != null ? ObdManager.value(12) : hvacAmbient;
+        boolean outsideValid = ObdManager.values[12] != null || ObdManager.values[22] != null;
+        String ambientText = outsideValid
+                ? String.format(Locale.US, "%6.1f °C", outside) : noData;
+        String cabinText = ObdManager.values[21] != null
+                ? String.format(Locale.US, "%6.1f °C", cabin) : noData;
+        String tpmsText = noData;
+        if (ObdManager.values[13] != null && ObdManager.values[14] != null
+                && ObdManager.values[15] != null && ObdManager.values[16] != null) {
+            tpmsText = String.format(Locale.US, "%.0f/%.0f/%.0f/%.0f kPa",
+                    ObdManager.value(13), ObdManager.value(14),
+                    ObdManager.value(15), ObdManager.value(16));
+        }
+        String tireTempText = noData;
+        if (ObdManager.values[17] != null && ObdManager.values[18] != null
+                && ObdManager.values[19] != null && ObdManager.values[20] != null) {
+            tireTempText = String.format(Locale.US, "%.0f/%.0f/%.0f/%.0f °C",
+                    ObdManager.value(17), ObdManager.value(18),
+                    ObdManager.value(19), ObdManager.value(20));
+        }
+        String raw = ObdManager.lastRaw;
+        if (raw.length() > 80) raw = raw.substring(0, 80);
+        String fastRaw = ObdManager.lastFastRaw;
+        if (fastRaw.length() > 80) fastRaw = fastRaw.substring(0, 80);
         String text = String.format(Locale.US,
                 "车速       %6.1f km/h\n"
                 + "转速       %6.0f rpm\n"
-                + "冷却液     %6.1f °C\n"
-                + "机油温度   %6.1f °C\n"
-                + "燃油液位   %6.1f %%\n"
-                + "燃油率     %6.2f L/h\n"
-                + "瞬时油耗   %6.1f L/100km\n"
-                + "平均油耗   %6.1f L/100km\n"
+                + "冷却液     %s\n"
+                + "机油温度   %s\n"
+                + "燃油液位   %s\n"
+                + "燃油率     %s\n"
+                + "瞬时油耗   %s\n"
+                + "平均油耗   %s\n"
                 + "最大转速   %6.0f RPM\n"
-                + "电瓶电压   %6.2f V\n",
-                speed, rpm, coolant, oil, fuelLevel, fuelRate,
-                consumption, avgFuel, rpmMax, voltage);
+                + "电瓶电压   %s\n"
+                + "进气压力   %s\n"
+                + "进气温度   %s\n"
+                + "发动机负荷 %s\n"
+                + "节气门     %s\n"
+                + "车外温度   %s\n"
+                + "车内温度   %s\n"
+                + "胎压       %s\n"
+                + "胎温       %s\n"
+                + "FAST       %s\n"
+                + "RAW        %s\n",
+                speed, rpm, coolantText, oilText, fuelLevelText, fuelRateText,
+                instantText, avgText, ObdStore.rpmMax, voltageText,
+                mapText, iatText, loadText, throttleText, ambientText, cabinText,
+                tpmsText, tireTempText, fastRaw, raw);
         dataView.setText(text);
     }
 
-    private float value(int index) {
-        Object v = values[index];
-        return v instanceof Number ? ((Number) v).floatValue() : 0f;
-    }
-
     private void updateDeviceButton() {
+        if (deviceButton == null) return;
         if (device == null) {
             deviceButton.setText("选择 OBD 适配器");
             return;
@@ -289,15 +363,9 @@ public class ObdActivity extends Activity {
         String name;
         try {
             name = device.getName();
+            if (name == null || name.isEmpty()) name = device.getAddress();
         } catch (Throwable t) {
-            name = null;
-        }
-        if (name == null || name.isEmpty()) {
-            try {
-                name = device.getAddress();
-            } catch (Throwable t) {
-                name = "OBD";
-            }
+            name = "OBD";
         }
         deviceButton.setText("OBD 设备：" + name);
     }
@@ -336,10 +404,6 @@ public class ObdActivity extends Activity {
             devices.add(d);
             labels.add((name == null || name.isEmpty() ? "未知设备" : name) + "\n" + addr);
         }
-        if (devices.isEmpty()) {
-            toast("没有可用的已配对设备");
-            return;
-        }
         new AlertDialog.Builder(this)
                 .setTitle("选择 OBD 适配器")
                 .setItems(labels.toArray(new String[0]),
@@ -347,12 +411,8 @@ public class ObdActivity extends Activity {
                             @Override
                             public void onClick(android.content.DialogInterface dialog, int which) {
                                 device = devices.get(which);
-                                getSharedPreferences("carbridge", MODE_PRIVATE).edit()
-                                        .putString("obdMac", device.getAddress()).apply();
+                                ObdManager.setDevice(ObdActivity.this, device);
                                 updateDeviceButton();
-                                if (!running) {
-                                    connect();
-                                }
                             }
                         })
                 .setNegativeButton("取消", null)
@@ -379,252 +439,16 @@ public class ObdActivity extends Activity {
                 if (pendingPick) {
                     pendingPick = false;
                     pickDevice();
-                } else {
-                    connect();
+                } else if (pendingConnect) {
+                    pendingConnect = false;
+                    if (device != null) {
+                        ObdManager.start(this, device, false);
+                    }
                 }
             } else {
                 toast("需要蓝牙权限才能读取 OBD");
             }
         }
-    }
-
-    private void connect() {
-        if (running) return;
-        if (!ensureBtPermission()) return;
-        if (adapter == null) {
-            toast("车机没有蓝牙");
-            return;
-        }
-        if (device == null) {
-            pickDevice();
-            return;
-        }
-        try {
-            if (!adapter.isEnabled()) {
-                toast("请先打开系统蓝牙");
-                return;
-            }
-        } catch (Throwable t) {
-            connectButton.setText("连接 OBD");
-            toast("蓝牙状态读取失败");
-            return;
-        }
-        running = true;
-        connectButton.setText("断开 OBD");
-        status("正在连接 " + safeName(device) + "…");
-        // 确保桥接服务在运行，否则 OBD 数据无法转发给 HUD
-        if (!BridgeService.running) {
-            try {
-                Intent service = new Intent(this, BridgeService.class);
-                if (Build.VERSION.SDK_INT >= 26) {
-                    startForegroundService(service);
-                } else {
-                    startService(service);
-                }
-            } catch (Throwable ignored) {
-            }
-        }
-        pollThread = new Thread(new Runnable() {
-            @Override
-            public void run() {
-                pollLoop();
-            }
-        }, "obd-poll");
-        pollThread.setDaemon(true);
-        pollThread.start();
-    }
-
-    private String safeName(BluetoothDevice d) {
-        try {
-            String n = d.getName();
-            if (n != null && !n.isEmpty()) return n;
-        } catch (Throwable ignored) {
-        }
-        try {
-            return d.getAddress();
-        } catch (Throwable ignored) {
-            return "OBD";
-        }
-    }
-
-    private void disconnect() {
-        running = false;
-        try {
-            if (socket != null) socket.close();
-        } catch (Throwable ignored) {
-        }
-        socket = null;
-        if (pollThread != null) {
-            pollThread.interrupt();
-            pollThread = null;
-        }
-        connectButton.setText("连接 OBD");
-        status("已断开");
-    }
-
-    private void pollLoop() {
-        BluetoothSocket s = null;
-        try {
-            // 只连接已配对设备；不要调用 cancelDiscovery()，
-            // Android 12+ 它需要 BLUETOOTH_SCAN，未申请会抛 SecurityException。
-            s = device.createRfcommSocketToServiceRecord(SPP_UUID);
-            socket = s;
-            s.connect();
-            InputStream in = s.getInputStream();
-            OutputStream out = s.getOutputStream();
-            status("已连接，正在初始化 ELM327…");
-            sendAndRead(in, out, "ATZ");
-            sendAndRead(in, out, "ATE0");
-            sendAndRead(in, out, "ATL0");
-            sendAndRead(in, out, "ATS0");
-            sendAndRead(in, out, "ATSP0");
-            status("OBD 已连接");
-            int loop = 0;
-            long lastMs = 0L;
-            while (running) {
-                Integer v;
-                v = query(in, out, "010D", 1);
-                if (v != null) values[0] = v;
-                v = query(in, out, "010C", 2);
-                if (v != null) values[1] = (float) (v / 4.0);
-                if (loop % 4 == 0) {
-                    v = query(in, out, "0105", 1);
-                    if (v != null) values[2] = (float) (v - 40);
-                    v = query(in, out, "015C", 1);
-                    if (v != null) values[3] = (float) (v - 40);
-                    v = query(in, out, "012F", 1);
-                    if (v != null) values[4] = v * 100f / 255f;
-                    v = query(in, out, "015E", 2);
-                    if (v != null) values[5] = v / 20f;
-                    v = query(in, out, "0110", 2);
-                    if (v != null) values[6] = v / 100f;
-                    v = query(in, out, "0142", 2);
-                    if (v != null) values[7] = v / 1000f;
-                }
-                long nowMs = android.os.SystemClock.elapsedRealtime();
-                float dt = lastMs == 0L ? 0f
-                        : Math.min(5f, (nowMs - lastMs) / 1000f);
-                lastMs = nowMs;
-                float speedNow = value(0);
-                float rateNow = value(5);
-                if (rateNow <= 0f && value(6) > 0f) {
-                    rateNow = value(6) * 3600f / (14.7f * 745f);
-                }
-                if (dt > 0f) {
-                    tripFuelL += rateNow * dt / 3600f;
-                    tripKm += speedNow * dt / 3600f;
-                }
-                if (tripKm > 0.01f) {
-                    avgFuel = tripFuelL / tripKm * 100f;
-                }
-                ObdStore.update(speedNow, value(1), value(2), value(7),
-                        avgFuel, value(4), rateNow, rpmMax);
-                final int currentLoop = loop;
-                ui.post(new Runnable() {
-                    @Override
-                    public void run() {
-                        if (!running) return;
-                        refreshData();
-                        if (currentLoop % 8 == 0) {
-                            statusView.setText("OBD 已连接 · 车速/转速实时读取中");
-                        }
-                    }
-                });
-                loop++;
-                Thread.sleep(250L);
-            }
-        } catch (Throwable t) {
-            if (running) {
-                status("OBD 连接失败：" + t.getClass().getSimpleName());
-                ui.post(new Runnable() {
-                    @Override
-                    public void run() {
-                        connectButton.setText("连接 OBD");
-                    }
-                });
-            }
-        } finally {
-            running = false;
-            try {
-                if (s != null) s.close();
-            } catch (Throwable ignored) {
-            }
-            if (socket == s) socket = null;
-            ui.post(new Runnable() {
-                @Override
-                public void run() {
-                    connectButton.setText("连接 OBD");
-                }
-            });
-        }
-    }
-
-    private void sendAndRead(InputStream in, OutputStream out, String cmd) throws Exception {
-        out.write((cmd + "\r").getBytes(StandardCharsets.US_ASCII));
-        out.flush();
-        readResponse(in);
-    }
-
-    private Integer query(InputStream in, OutputStream out, String cmd, int byteCount)
-            throws Exception {
-        out.write((cmd + "\r").getBytes(StandardCharsets.US_ASCII));
-        out.flush();
-        String response = readResponse(in);
-        return parsePid(response, cmd.substring(2), byteCount);
-    }
-
-    private String readResponse(InputStream in) throws Exception {
-        ByteArrayOutputStream buffer = new ByteArrayOutputStream();
-        long deadline = System.currentTimeMillis() + 3000L;
-        while (System.currentTimeMillis() < deadline) {
-            try {
-                if (in.available() > 0) {
-                    int b = in.read();
-                    if (b < 0) {
-                        throw new java.io.IOException("OBD socket closed");
-                    }
-                    if (b == '>') {
-                        break;
-                    }
-                    buffer.write(b);
-                } else {
-                    Thread.sleep(10L);
-                }
-            } catch (java.net.SocketTimeoutException e) {
-                break;
-            }
-        }
-        return new String(buffer.toByteArray(), StandardCharsets.US_ASCII);
-    }
-
-    private Integer parsePid(String response, String pid, int byteCount) {
-        if (response == null) return null;
-        String upper = response.toUpperCase(Locale.US);
-        Pattern pattern = Pattern.compile("41\\s+" + pid + "\\s+((?:[0-9A-F]{2}\\s*)+)");
-        Matcher matcher = pattern.matcher(upper);
-        if (!matcher.find()) return null;
-        String tail = matcher.group(1);
-        String[] parts = tail.trim().split("\\s+");
-        if (parts.length < byteCount) return null;
-        int value = 0;
-        for (int i = 0; i < byteCount; i++) {
-            try {
-                value = (value << 8) | Integer.parseInt(parts[i], 16);
-            } catch (Throwable t) {
-                return null;
-            }
-        }
-        return value;
-    }
-
-    private void status(final String text) {
-        ui.post(new Runnable() {
-            @Override
-            public void run() {
-                statusView.setText(text);
-                statusView.setTextColor(0xFF3AE2FF);
-            }
-        });
     }
 
     private void toast(final String text) {
@@ -641,8 +465,21 @@ public class ObdActivity extends Activity {
     }
 
     @Override
+    protected void onResume() {
+        super.onResume();
+        ui.removeCallbacks(refresh);
+        ui.post(refresh);
+    }
+
+    @Override
+    protected void onPause() {
+        ui.removeCallbacks(refresh);
+        super.onPause();
+    }
+
+    @Override
     protected void onDestroy() {
-        disconnect();
+        ui.removeCallbacks(refresh);
         super.onDestroy();
     }
 }

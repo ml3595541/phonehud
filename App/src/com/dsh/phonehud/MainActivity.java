@@ -85,6 +85,7 @@ public class MainActivity extends Activity implements HudView.Listener {
     private SharedPreferences prefs;
     private int sourceMode = SRC_DEMO;
     private int navVendor = NAV_VENDOR_AUTO;
+    private final int[] speedComp = new int[]{2, 3, 4, 5, 6};
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private long lastTick;
@@ -105,7 +106,7 @@ public class MainActivity extends Activity implements HudView.Listener {
         public void run() {
             long now = System.currentTimeMillis();
             if (lastTick == 0L) {
-                lastTick = now - 160L;
+                lastTick = now - 100L;
             }
             float dt = Math.min(0.25f, (now - lastTick) / 1000f);
             lastTick = now;
@@ -113,10 +114,10 @@ public class MainActivity extends Activity implements HudView.Listener {
             // 有车机 OBD 速度时最优先；否则沿用原车机/GPS 逻辑。
             if (sourceMode != SRC_DEMO && sourceMode != SRC_NONE
                     && sourceMode != SRC_LINK) {
-                boolean obdOk = state.lastObdMs > 0L
+                boolean obdOk = state.obdSpeedValid && state.lastObdMs > 0L
                         && SystemClock.elapsedRealtime() - state.lastObdMs < 5000L;
                 if (obdOk) {
-                    state.speedKmh = state.obdSpeedKmh;
+                    state.speedKmh = applySpeedComp(state.obdSpeedKmh);
                 } else {
                     boolean carOk = state.carSpeedValid
                             && SystemClock.elapsedRealtime() - state.lastCarSpeedMs < 10000L;
@@ -151,6 +152,11 @@ public class MainActivity extends Activity implements HudView.Listener {
                 state.obdCoolantC = 86f;
                 state.obdVoltageV = 12.6f;
                 state.obdAvgFuelL100 = 7.8f;
+                state.obdSpeedValid = true;
+                state.obdRpmValid = true;
+                state.obdCoolantValid = true;
+                state.obdVoltageValid = true;
+                state.obdAvgValid = true;
                 state.lastObdMs = SystemClock.elapsedRealtime();
             }
 
@@ -201,7 +207,7 @@ public class MainActivity extends Activity implements HudView.Listener {
 
             checkScreenPolicy();
             hud.invalidate();
-            handler.postDelayed(this, 160L);
+            handler.postDelayed(this, 100L);
         }
     };
 
@@ -221,6 +227,10 @@ public class MainActivity extends Activity implements HudView.Listener {
         super.onCreate(savedInstanceState);
 
         prefs = getSharedPreferences("hud", MODE_PRIVATE);
+        for (int i = 0; i < speedComp.length; i++) {
+            int v = prefs.getInt("speedComp" + i, 2 + i);
+            speedComp[i] = Math.max(-5, Math.min(15, v));
+        }
         logLifecycle("onCreate");
         dpm = (DevicePolicyManager) getSystemService(DEVICE_POLICY_SERVICE);
         screenAdmin = new ComponentName(this, ScreenAdminReceiver.class);
@@ -831,6 +841,48 @@ public class MainActivity extends Activity implements HudView.Listener {
             @Override public void onStopTrackingTouch(android.widget.SeekBar seekBar) { }
         });
         box.addView(lightOffsetBar);
+
+        TextView speedCompTitle = new TextView(this);
+        speedCompTitle.setText("OBD 车速补偿（km/h）");
+        speedCompTitle.setTextColor(0xFF3AE2FF);
+        speedCompTitle.setTextSize(14f);
+        speedCompTitle.setPadding(0, dp(14), 0, dp(2));
+        box.addView(speedCompTitle);
+
+        TextView speedCompNote = new TextView(this);
+        speedCompNote.setText("仅作用于 OBD 表显；边界值 30/60/90/120 归入前一档；平均油耗仍用原始车速。");
+        speedCompNote.setTextColor(0xFF7E94A8);
+        speedCompNote.setTextSize(12f);
+        box.addView(speedCompNote);
+
+        String[] speedRanges = {"10-30", "30-60", "60-90", "90-120", "120-150"};
+        for (int i = 0; i < speedComp.length; i++) {
+            final int idx = i;
+            final TextView label = new TextView(this);
+            label.setText("  " + speedRanges[i] + " km/h：" + signedKmh(speedComp[i]));
+            label.setTextColor(0xFFECF6FF);
+            label.setTextSize(14f);
+            box.addView(label);
+
+            android.widget.SeekBar bar = new android.widget.SeekBar(this);
+            bar.setMax(20);
+            bar.setProgress(speedComp[i] + 5);
+            bar.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener() {
+                @Override
+                public void onProgressChanged(android.widget.SeekBar seekBar, int progress,
+                                              boolean fromUser) {
+                    int value = progress - 5;
+                    speedComp[idx] = value;
+                    prefs.edit().putInt("speedComp" + idx, value).apply();
+                    label.setText("  " + speedRanges[idx] + " km/h：" + signedKmh(value));
+                    hud.invalidate();
+                }
+
+                @Override public void onStartTrackingTouch(android.widget.SeekBar seekBar) { }
+                @Override public void onStopTrackingTouch(android.widget.SeekBar seekBar) { }
+            });
+            box.addView(bar);
+        }
 
         CheckBox demoSpeed = new CheckBox(this);
         demoSpeed.setText("无 GPS 时演示车速");
@@ -1608,5 +1660,21 @@ public class MainActivity extends Activity implements HudView.Listener {
     }
     private static String signedSeconds(int value) {
         return value > 0 ? "+" + value + " 秒" : (value + " 秒");
+    }
+
+    private static String signedKmh(int value) {
+        return value > 0 ? "+" + value : String.valueOf(value);
+    }
+
+    private float applySpeedComp(float raw) {
+        if (raw <= 0f) return 0f;
+        if (raw < 10f) return raw;
+        int idx;
+        if (raw <= 30f) idx = 0;
+        else if (raw <= 60f) idx = 1;
+        else if (raw <= 90f) idx = 2;
+        else if (raw <= 120f) idx = 3;
+        else idx = 4;
+        return Math.max(0f, raw + speedComp[idx]);
     }
 }

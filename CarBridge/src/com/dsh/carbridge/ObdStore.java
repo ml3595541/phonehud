@@ -12,6 +12,15 @@ final class ObdStore {
     static volatile float avgFuelL100;
     static volatile float fuelLevelPct;
     static volatile float fuelRateLph;
+    static volatile float mapKpa;
+    static volatile float iatC;
+    static volatile float ambientC;
+    static volatile float cabinC;
+    static volatile boolean ambientValid;
+    static volatile boolean cabinValid;
+    static volatile boolean tpmsValid;
+    static final float[] tpmsKpa = new float[4];
+    static final float[] tpmsTempC = new float[4];
     static volatile float rpmMax = 6500f;
     static volatile long lastUpdateMs;
 

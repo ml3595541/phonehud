@@ -489,6 +489,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        ObdManager.startAuto(this);
         handler.removeCallbacks(refresh);
         handler.post(refresh);
     }

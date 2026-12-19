@@ -58,6 +58,7 @@ public class BridgeService extends Service {
         running = true;
         status = "正在启动";
         startForegroundNotification();
+        ObdManager.startAuto(this);
         KeepAlive.schedule(this);
         try {
             WifiManager wifiManager = (WifiManager) getApplicationContext()
@@ -114,7 +115,7 @@ public class BridgeService extends Service {
             public void run() {
                 sendObdToPhone();
                 if (obdHandler != null) {
-                    obdHandler.postDelayed(this, 1000L);
+                    obdHandler.postDelayed(this, 50L);
                 }
             }
         };
@@ -186,6 +187,7 @@ public class BridgeService extends Service {
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
         KeepAlive.schedule(this);
+        ObdManager.startAuto(this);
         if (intent != null && ACTION_START_BT.equals(intent.getAction())) {
             startBluetoothServer();
         }
@@ -405,7 +407,39 @@ public class BridgeService extends Service {
             intent.putExtra("OBD_COOLANT", ObdStore.coolantC);
             intent.putExtra("OBD_VOLTAGE", ObdStore.voltageV);
             intent.putExtra("OBD_AVG_FUEL", ObdStore.avgFuelL100);
+            intent.putExtra("OBD_FUEL_RATE", ObdStore.fuelRateLph);
+            intent.putExtra("OBD_FUEL_LEVEL", ObdStore.fuelLevelPct);
             intent.putExtra("OBD_RPM_MAX", ObdStore.rpmMax);
+            intent.putExtra("OBD_MAP", ObdStore.mapKpa);
+            intent.putExtra("OBD_IAT", ObdStore.iatC);
+            intent.putExtra("OBD_AMBIENT", ObdStore.ambientC);
+            intent.putExtra("OBD_CABIN", ObdStore.cabinC);
+            intent.putExtra("OBD_TPMS_P1", ObdStore.tpmsKpa[0]);
+            intent.putExtra("OBD_TPMS_P2", ObdStore.tpmsKpa[1]);
+            intent.putExtra("OBD_TPMS_P3", ObdStore.tpmsKpa[2]);
+            intent.putExtra("OBD_TPMS_P4", ObdStore.tpmsKpa[3]);
+            intent.putExtra("OBD_TPMS_T1", ObdStore.tpmsTempC[0]);
+            intent.putExtra("OBD_TPMS_T2", ObdStore.tpmsTempC[1]);
+            intent.putExtra("OBD_TPMS_T3", ObdStore.tpmsTempC[2]);
+            intent.putExtra("OBD_TPMS_T4", ObdStore.tpmsTempC[3]);
+            intent.putExtra("OBD_SPEED_VALID", ObdManager.values[0] != null);
+            intent.putExtra("OBD_RPM_VALID", ObdManager.values[1] != null);
+            intent.putExtra("OBD_COOLANT_VALID", ObdManager.values[2] != null);
+            intent.putExtra("OBD_VOLTAGE_VALID", ObdManager.values[7] != null);
+            intent.putExtra("OBD_MAP_VALID", ObdManager.values[8] != null);
+            intent.putExtra("OBD_IAT_VALID", ObdManager.values[9] != null);
+            intent.putExtra("OBD_AMBIENT_VALID", ObdStore.ambientValid);
+            intent.putExtra("OBD_CABIN_VALID", ObdStore.cabinValid);
+            intent.putExtra("OBD_TPMS_VALID", ObdStore.tpmsValid);
+            intent.putExtra("OBD_AVG_VALID",
+                    (ObdManager.values[5] != null || ObdManager.values[6] != null
+                            || ObdManager.values[8] != null)
+                            && ObdManager.lastFastAt > 0L
+                            && ObdManager.value(0) > 2f
+                            && ObdManager.tripKm > 0.1f
+                            && ObdManager.avgFuel > 0f);
+            intent.putExtra("OBD_FUEL_RATE_VALID", ObdStore.fuelRateLph > 0.01f);
+            intent.putExtra("OBD_FUEL_LEVEL_VALID", ObdManager.values[4] != null);
             boolean wifiConnected = wifi != null && wifi.isConnected();
             if (wifi != null) {
                 wifi.send(intent);
