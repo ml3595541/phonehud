@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# CarBridge 3.5.32 UI concept — five category pages, landscape head-unit layout.
+# CarBridge 4.0.0 UI concept — five category pages, landscape head-unit layout.
 # This file only renders mockups; it does not modify the Android app.
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 import os
@@ -191,7 +191,7 @@ def sidebar(img, d, active):
         d.rounded_rectangle([22, 22, 84, 84], radius=16, outline=CYAN, width=2)
     spaced(d, "CAR BRIDGE", 100, 30, 11, CYAN, 0.16)
     text(d, "车机桥接", 100, 51, 22, WHITE, CJK)
-    text(d, "3.5.36", 100, 82, 12, DIM, F_MONO)
+    text(d, "4.0.0", 100, 82, 12, DIM, F_MONO)
     d.line([(22, 120), (218, 120)], fill=(25, 50, 64, 255), width=1)
 
     items = [("总览", "overview"), ("连接", "link"), ("OBD", "obd"), ("保活", "shield"), ("设置", "gear")]
@@ -450,7 +450,7 @@ def page_settings():
     button(d, 300, 700, 190, 44, "推送 HUD 更新包", primary=True)
     text(d, "尚未选择更新包", 516, 722, 13, DIM, CJK, "lm")
     card(d, 912, 552, 660, 286, "关于")
-    versions = [("CarBridge", "3.5.36", "车机端桥接"), ("PhoneHUD", "3.5.36", "手机端 HUD"), ("OBD 数据", "3.5.33", "采集/转发")]
+    versions = [("CarBridge", "4.0.0", "车机端桥接"), ("PhoneHUD", "4.0.0", "手机端 HUD"), ("OBD 数据", "4.0.0", "采集/转发")]
     for i, (name, ver, desc) in enumerate(versions):
         y = 610 + i * 52
         text(d, name, 940, y, 15, WHITE, CJK)

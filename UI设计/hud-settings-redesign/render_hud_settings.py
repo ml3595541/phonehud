@@ -156,7 +156,7 @@ def sidebar(img, d, active):
         d.rounded_rectangle([22, 22, 84, 84], radius=16, outline=CYAN, width=2)
     spaced(d, "PHONE HUD", 102, 30, 11, CYAN, 0.16)
     text(d, "设置", 102, 51, 24, WHITE)
-    text(d, "3.5.37", 102, 84, 12, DIM, F_MONO)
+    text(d, "4.0.0", 102, 84, 12, DIM, F_MONO)
     d.line([(22, 126), (226, 126)], fill=(25, 50, 64, 255), width=1)
 
     items = [("显示", "display"), ("数据源", "source"), ("校准", "cal"),
@@ -173,7 +173,7 @@ def sidebar(img, d, active):
         text(d, label, 68, y+24, 17, WHITE if on else MUTED, CJK, "lm")
     d.line([(22, 744), (226, 744)], fill=(25, 50, 64, 255), width=1)
     button(d, 22, 764, 204, 44, "← 返回 HUD", color=CYAN)
-    text(d, "PhoneHUD 3.5.37", 22, 830, 11, DIM, F_MONO)
+    text(d, "PhoneHUD 4.0.0", 22, 830, 11, DIM, F_MONO)
 
 def header(d, kicker, title, subtitle, status="HUD 运行中"):
     spaced(d, kicker, 280, 28, 11, CYAN, 0.2)
@@ -404,7 +404,7 @@ def page_maintenance():
     text(d, "LANE_N=0", 302, 555, 14, MUTED, F_MONO)
     text(d, "LIGHT_N=0  LIGHT_DATA=--", 930, 555, 14, MUTED, F_MONO)
     card(d, 280, 660, 1600, 150, "关于")
-    text(d, "PhoneHUD 3.5.37", 302, 704, 23, CYAN, F_MONO)
+    text(d, "PhoneHUD 4.0.0", 302, 704, 23, CYAN, F_MONO)
     text(d, "HUD 设置 · 横屏 20:9 · 六类分页", 302, 748, 13, MUTED)
     text(d, "设置修改会立即保存；需要重启的项目会在页面内提示。", 1150, 712, 13, DIM)
     return img
