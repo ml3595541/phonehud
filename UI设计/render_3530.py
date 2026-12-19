@@ -214,7 +214,7 @@ def light_sheet():
 def build(speed=72, limit=80, distance="300 m", kind="right", road="中关村大街",
           eta="12", remain="5.2", incident="前方 1.2 km 事故 · 占用右侧车道",
           traffic=(3.1, 1.4, 0.7), clock="21:47", next="然后 直行 2.1 km",
-          light=None, show_time=False):
+          light=None, show_time=False, rpm=1850, rpm_max=6500):
     img = Image.new("RGBA", (W, H), BG + (255,))
 
     # ambient light
@@ -237,13 +237,13 @@ def build(speed=72, limit=80, distance="300 m", kind="right", road="中关村大
     hx, hy, hr = 82, 72, 14
     d.regular_polygon((hx, hy, hr), 6, rotation=30, outline=CYAN + (190,), width=2)
     d.regular_polygon((hx, hy, 4), 6, rotation=30, fill=CYAN + (230,))
-    spaced(d, "NIGHT HUD", 112, 72, 23, MUTED, tracking=0.24)
+    spaced(d, "NIGHT HUD", 112, 79, 23, MUTED, tracking=0.24)
 
     # 顶部时间行：时间 / 车内、车外温度 / 剩余油量 / 油耗 / 电压 / 水温
     draw_new_top_bar(d, clock)
 
-    spaced(d, "GPS", 2038, 72, 21, DIM, tracking=0.2)
-    d.text((2106, 72), "12/9", font=fnt(F_MONO, 25), fill=(150, 172, 190), anchor="lm")
+    spaced(d, "GPS", 2038, 79, 21, DIM, tracking=0.2)
+    d.text((2106, 80), "12/9", font=fnt(F_MONO, 25), fill=(150, 172, 190), anchor="lm")
     bx0, by0 = 2274, 58
     d.rounded_rectangle([bx0, by0, bx0 + 56, by0 + 28], radius=6, outline=(104, 124, 142, 190), width=2)
     d.rounded_rectangle([bx0 + 3, by0 + 3, bx0 + 43, by0 + 25], radius=3, fill=(110, 214, 186, 200))
@@ -260,9 +260,13 @@ def build(speed=72, limit=80, distance="300 m", kind="right", road="中关村大
     img.alpha_composite(div)
 
     # ---------------- LEFT: speed ----------------
+    # 当前 HUD 3.5.33 在导航界面也绘制“设置”按钮。
+    d.rounded_rectangle([270, 108, 534, 184], radius=10,
+                        fill=(11, 22, 32, 204), outline=CYAN + (170,), width=2)
+    spaced(d, "设置", 402, 146, 42, CYAN, anchor="mm", tracking=0.1667)
     d.rectangle([64, 146, 70, 184], fill=CYAN + (230,))
-    mixed(d, "车速", 92, 164, 32, 32, (156, 178, 196))
-    spaced(d, "SPEED", 166, 164, 21, (86, 106, 126), tracking=0.26)
+    mixed(d, "车速", 92, 176, 32, 32, (156, 178, 196))
+    spaced(d, "SPEED", 166, 176, 21, (86, 106, 126), tracking=0.26)
 
     value = str(int(speed))
     size = 560
@@ -276,25 +280,59 @@ def build(speed=72, limit=80, distance="300 m", kind="right", road="中关村大
     unit_x = 64 + d.textlength(value, font=f_speed) + 22
     d.text((unit_x, baseline - 2), "km/h", font=fnt(F_REG, 46), fill=(140, 164, 184), anchor="ls")
 
-    # tick scale
-    scale_y = 762
-    for i in range(41):
-        x = 70 + i * 22.5
-        hgt = 16 if i % 5 == 0 else 7
-        col = CYAN + (130,) if i <= speed / 5 else (74, 94, 112, 80)
-        d.line([(x, scale_y), (x, scale_y - hgt)], fill=col, width=2)
-    d.text((64, scale_y + 12), "0", font=fnt(F_MONO, 19), fill=(70, 88, 104), anchor="lt")
-    d.text((982, scale_y + 12), "200", font=fnt(F_MONO, 19), fill=(70, 88, 104), anchor="rt")
+    # RPM gauge (current HUD: 0..rpm_max, green/amber/red zones).
+    frac = max(0.0, min(1.0, rpm / float(rpm_max)))
+    if frac < 0.5:
+        zone_dark, zone, zone_light = (6, 59, 44), (34, 214, 122), (155, 255, 208)
+    elif frac < 0.75:
+        zone_dark, zone, zone_light = (74, 58, 6), (255, 192, 46), (255, 231, 160)
+    else:
+        zone_dark, zone, zone_light = (74, 16, 20), (255, 74, 66), (255, 163, 154)
+    x0, x1, y0, y1 = 70, 970, 748, 776
+    for i in range(9):
+        x = x0 + (x1 - x0) * i / 8
+        major = i in (0, 4, 8)
+        d.line([(x, 706 if major else 714), (x, 732)],
+               fill=(58, 226, 255, 204) if major else (58, 142, 170, 85), width=1)
+    d.rounded_rectangle([x0, y0, x1, y1], radius=14, fill=(7, 20, 30, 255))
+    fill_x = x0 + (x1 - x0) * frac
+    if fill_x > x0 + 2:
+        d.rounded_rectangle([x0, y0, fill_x, y1], radius=14,
+                            fill=zone_dark + (255,))
+        d.rounded_rectangle([x0 + int((fill_x - x0) * 0.25), y0, fill_x, y1],
+                            radius=14, fill=zone + (255,))
+        cy = (y0 + y1) / 2
+        d.ellipse([fill_x - 24, cy - 24, fill_x + 24, cy + 24],
+                  fill=zone_light + (80,))
+        d.ellipse([fill_x - 10, cy - 14, fill_x + 10, cy + 14],
+                  fill=zone_light + (255,))
+        d.ellipse([fill_x - 3, cy - 4, fill_x + 3, cy + 4],
+                  fill=(255, 255, 255, 255))
+    d.rounded_rectangle([x0, y0, x1, y1], radius=14,
+                        outline=zone + (255,), width=2)
+    d.text((64, 802), "0", font=fnt(F_MONO, 22), fill=(255, 255, 255), anchor="ls")
+    d.text((982, 802), str(int(rpm_max)), font=fnt(F_MONO, 22),
+           fill=(255, 255, 255), anchor="rs")
+    rpm_text = str(int(round(rpm)))
+    f_rpm = fnt(F_MONO, 42)
+    f_rpm_unit = fnt(F_BOLD, 18)
+    rw = d.textlength(rpm_text, font=f_rpm)
+    uw = d.textlength("RPM", font=f_rpm_unit)
+    total_w = rw + 10 + uw
+    tx = max(x0, min(x1 - total_w, fill_x - total_w / 2))
+    d.text((tx, 818), rpm_text, font=f_rpm, fill=(255, 255, 255), anchor="ls")
+    d.text((tx + rw + 10, 818), "RPM", font=f_rpm_unit,
+           fill=(168, 192, 208), anchor="ls")
 
     # speed limit sign
-    scx, scy, sr = 168, 898, 80
+    scx, scy, sr = 168, 930, 82
     d.ellipse([scx - sr, scy - sr, scx + sr, scy + sr], fill=(10, 14, 20, 255),
               outline=RED + (230,), width=12)
     d.ellipse([scx - sr + 17, scy - sr + 17, scx + sr - 17, scy + sr - 17],
               outline=(255, 255, 255, 24), width=1)
     d.text((scx, scy + 3), str(limit),
-           font=fnt(F_BOLD, 58 if limit < 100 else 48), fill=WHITE, anchor="mm")
-    mixed(d, "限速", scx, scy + 112, 21, 21, (120, 140, 158), anchor="mm")
+           font=fnt(F_BOLD, 62 if limit < 100 else 52), fill=WHITE, anchor="mm")
+    mixed(d, "限速", scx, scy + 118, 22, 22, (120, 140, 158), anchor="mm")
 
     def stat(x, label, val, unit):
         spaced(d, label, x, 832, 24, (110, 130, 150), tracking=0.22)
