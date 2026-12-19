@@ -99,6 +99,7 @@ public class MainActivity extends Activity {
     private CheckBox logCheck;
     private Button logFolderButton;
     private TextView logStatus;
+    private boolean needLogFolderPick;
     private Button hudUpdateButton;
     private TextView hudUpdateStatus;
 
@@ -659,6 +660,7 @@ public class MainActivity extends Activity {
                 if (isChecked) {
                     getSharedPreferences("carbridge", MODE_PRIVATE).edit()
                             .putBoolean("loggingEnabled", true)
+                            .putBoolean("logFolderPromptPending", true)
                             .remove("logTreeUri")
                             .remove("logFolderName")
                             .apply();
@@ -678,7 +680,9 @@ public class MainActivity extends Activity {
                             .show();
                 } else {
                     getSharedPreferences("carbridge", MODE_PRIVATE).edit()
-                            .putBoolean("loggingEnabled", false).apply();
+                            .putBoolean("loggingEnabled", false)
+                            .putBoolean("logFolderPromptPending", false)
+                            .apply();
                     BridgeLog.detach();
                     refreshLogUi();
                     toast("运行日志已关闭");
@@ -1160,13 +1164,17 @@ public class MainActivity extends Activity {
         if (tree == null || !BridgeLog.hasWritePermission(this, tree)) {
             getSharedPreferences("carbridge", MODE_PRIVATE).edit()
                     .remove("logTreeUri").remove("logFolderName").apply();
+            if (getSharedPreferences("carbridge", MODE_PRIVATE)
+                    .getBoolean("logFolderPromptPending", false)) {
+                needLogFolderPick = true;
+            }
             refreshLogUi();
-            pickLogFolder();
             return;
         }
         if (!BridgeLog.attach(this)) {
+            needLogFolderPick = getSharedPreferences("carbridge", MODE_PRIVATE)
+                    .getBoolean("logFolderPromptPending", false);
             refreshLogUi();
-            pickLogFolder();
             return;
         }
         BridgeLog.log("app", "MainActivity started, logging enabled");
@@ -1174,6 +1182,8 @@ public class MainActivity extends Activity {
     }
 
     private void pickLogFolder() {
+        getSharedPreferences("carbridge", MODE_PRIVATE).edit()
+                .putBoolean("logFolderPromptPending", false).apply();
         if (Build.VERSION.SDK_INT < 21) {
             toast("日志文件夹选择需要 Android 5.0 及以上");
             return;
@@ -1493,6 +1503,7 @@ public class MainActivity extends Activity {
             getSharedPreferences("carbridge", MODE_PRIVATE).edit()
                     .putString("logTreeUri", tree.toString())
                     .putString("logFolderName", logFolderName(tree))
+                    .putBoolean("logFolderPromptPending", false)
                     .apply();
             boolean ok = BridgeLog.attach(this);
             if (ok) {
