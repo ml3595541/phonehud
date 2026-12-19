@@ -58,17 +58,19 @@ def render_state(show_time):
 
 original_trip = R.draw_trip_and_tires
 
-# 两个轮换状态
-render_state(False).save("preview-hud-3.5.33-final-mileage-tire.png")
-render_state(True).save("preview-hud-3.5.33-final-time-fuel.png")
+if __name__ == "__main__":
 
-# 胎压细节 / 颜色测试
-img = render_state(False)
-img.crop((600, 810, 1080, 1080)).resize((1440, 810), Image.LANCZOS).save(
-    "preview-hud-3.5.33-final-tire-closeup.png")
-CHASSIS_VALUES = [("2.80", 2.80), ("2.10", 2.10), ("1.90", 1.90), ("2.90", 2.90)]
-img = render_state(False)
-img.save("preview-hud-3.5.33-final-tire-colors.png")
-img.crop((600, 810, 1080, 1080)).resize((1440, 810), Image.LANCZOS).save(
-    "preview-hud-3.5.33-final-tire-colors-closeup.png")
-print("ok")
+    # 两个轮换状态
+    render_state(False).save("preview-hud-3.5.33-final-mileage-tire.png")
+    render_state(True).save("preview-hud-3.5.33-final-time-fuel.png")
+
+    # 胎压细节 / 颜色测试
+    img = render_state(False)
+    img.crop((600, 810, 1080, 1080)).resize((1440, 810), Image.LANCZOS).save(
+        "preview-hud-3.5.33-final-tire-closeup.png")
+    CHASSIS_VALUES = [("2.80", 2.80), ("2.10", 2.10), ("1.90", 1.90), ("2.90", 2.90)]
+    img = render_state(False)
+    img.save("preview-hud-3.5.33-final-tire-colors.png")
+    img.crop((600, 810, 1080, 1080)).resize((1440, 810), Image.LANCZOS).save(
+        "preview-hud-3.5.33-final-tire-colors-closeup.png")
+    print("ok")

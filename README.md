@@ -8,6 +8,8 @@
 
 ![PhoneHUD 界面](docs/images/hero.png)
 
+演示视频（30 秒，里程/用时与胎压/剩余油量每 5 秒切换）：[PhoneHUD-3.5.33-demo.mp4](UI设计/PhoneHUD-3.5.33-demo.mp4)
+
 完整更新记录：[CHANGELOG.md](CHANGELOG.md)
 
 ## 本次 3.5.33 更新

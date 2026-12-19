@@ -168,36 +168,53 @@ def vignette(img, strength=0.82):
     img.alpha_composite(dark)
 
 
-def draw_light(d, x, y, state="red", seconds=32, direction="直行"):
-    """红绿灯读秒胶囊。"""
-    w, h = 400, 86
-    d.rounded_rectangle([x, y, x + w, y + h], radius=16,
-                        fill=(15, 21, 29, 238), outline=CYAN + (90,), width=2)
-    colors = {"red": RED, "amber": AMBER, "green": GREEN}
-    active = {"red": 0, "amber": 1, "green": 2}.get(state, -1)
-    labels = {"red": "红灯", "amber": "黄灯", "green": "绿灯"}.get(state, "无数据")
-    color = colors.get(state, (88, 108, 128))
-    for i in range(3):
-        cx = x + 44 + i * 38
-        cy = y + h / 2
-        if i == active:
-            d.ellipse([cx - 16, cy - 16, cx + 16, cy + 16], fill=color + (40,))
-            d.ellipse([cx - 13, cy - 13, cx + 13, cy + 13], fill=color + (255,))
-            d.ellipse([cx - 4, cy - 8, cx + 2, cy - 2], fill=(255, 255, 255, 150))
-        else:
-            dim = (58, 44, 44) if i == 0 else ((58, 52, 34) if i == 1 else (34, 58, 48))
-            d.ellipse([cx - 13, cy - 13, cx + 13, cy + 13], fill=dim + (255,))
-    if state == "none":
-        d.text((x + 160, y + h / 2 + 2), "—", font=fnt(F_BOLD, 52),
-               fill=(124, 146, 166), anchor="lm")
+def draw_current_light(d, state="red", seconds=32, direction="直行", x=1217, y=845):
+    w, h = 164, 190
+    palette = {
+        "red": ((107, 18, 20), (255, 90, 78)),
+        "amber": ((92, 58, 6), (255, 186, 40)),
+        "green": ((6, 69, 42), (0, 214, 122)),
+    }
+    left, right = palette.get(state, ((26, 34, 44), (58, 70, 84)))
+    # 简化横向渐变
+    for i in range(w):
+        t = i / max(1, w - 1)
+        c = tuple(int(left[k] + (right[k] - left[k]) * t) for k in range(3))
+        d.line([(x + i, y), (x + i, y + h)], fill=c + (255,))
+    d.rounded_rectangle([x, y, x + w, y + h], radius=22,
+                        fill=None, outline=(255, 255, 255, 64), width=2)
+    # 方向箭头
+    cx, cy = x + w / 2, y + 56
+    d.line([(cx, cy + 24), (cx, cy - 18)], fill=WHITE, width=11)
+    if direction == "左转":
+        d.line([(cx, cy - 18), (cx - 32, cy - 18)], fill=WHITE, width=11)
+        d.polygon([(cx - 34, cy - 18), (cx - 18, cy - 32), (cx - 18, cy - 4)],
+                  fill=WHITE)
+    elif direction == "右转":
+        d.line([(cx, cy - 18), (cx + 32, cy - 18)], fill=WHITE, width=11)
+        d.polygon([(cx + 34, cy - 18), (cx + 18, cy - 32), (cx + 18, cy - 4)],
+                  fill=WHITE)
     else:
-        f = fnt(F_BOLD, 52)
-        text = str(seconds)
-        d.text((x + 160, y + h / 2 + 2), text, font=f, fill=WHITE, anchor="lm")
-        d.text((x + 160 + d.textlength(text, font=f) + 6, y + h / 2 + 10), "s",
-               font=fnt(F_REG, 24), fill=(124, 146, 166), anchor="lm")
-    mixed(d, labels, x + 262, y + h / 2, 24, 24, color)
-    mixed(d, direction, x + 338, y + h / 2, 22, 22, (124, 146, 166))
+        d.polygon([(cx, cy - 48), (cx - 18, cy - 18), (cx + 18, cy - 18)],
+                  fill=WHITE)
+    # 倒计时
+    text = "注意" if state == "amber" and seconds <= 0 else str(int(seconds))
+    fs = 62 if len(text) > 2 else 76
+    d.text((x + w / 2, y + 150), text, font=fnt(F_BOLD, fs),
+           fill=WHITE if state != "amber" else (255, 211, 106), anchor="mm")
+
+
+def draw_camera_badge(d, speed, distance, alert=True):
+    color = RED if alert else CYAN
+    x, y = 930, 210
+    d.rounded_rectangle([x, y, x + 72, y + 48], radius=8,
+                        fill=(11, 22, 32, 204), outline=color + (255,), width=3)
+    d.rectangle([x + 14, y + 12, x + 36, y + 34], fill=None, outline=color + (255,), width=3)
+    d.ellipse([x + 44, y + 14, x + 64, y + 34], fill=color + (255,))
+    d.text((x + 84, y + 34), str(int(speed)), font=fnt(F_BOLD, 40),
+           fill=WHITE, anchor="ls")
+    d.text((x + 84, y + 60), f"{distance}m", font=fnt(F_BOLD, 22),
+           fill=(255, 138, 128) if alert else WHITE, anchor="ls")
 
 
 def light_sheet():
@@ -214,7 +231,7 @@ def light_sheet():
 def build(speed=72, limit=80, distance="300 m", kind="right", road="中关村大街",
           eta="12", remain="5.2", incident="前方 1.2 km 事故 · 占用右侧车道",
           traffic=(3.1, 1.4, 0.7), clock="21:47", next="然后 直行 2.1 km",
-          light=None, show_time=False, rpm=1850, rpm_max=6500):
+          light=None, show_time=False, rpm=1850, rpm_max=6500, camera=None):
     img = Image.new("RGBA", (W, H), BG + (255,))
 
     # ambient light
@@ -360,9 +377,6 @@ def build(speed=72, limit=80, distance="300 m", kind="right", road="中关村大
         cd.text((cx1 - 38, ty), "建议减速", font=fnt(F_CN, 27), fill=(184, 144, 72), anchor="rm")
         img.alpha_composite(chip)
 
-    if light:
-        draw_light(d, 1930, 112, light[0], light[1], light[2])
-
     # ---------------- arrow ----------------
     img.alpha_composite(arrow_layer(kind, (1110, 262, 1530, 682), 40, CYAN + (255,)))
 
@@ -390,61 +404,42 @@ def build(speed=72, limit=80, distance="300 m", kind="right", road="中关村大
     mixed(d, road, ix + w1 + 24, 564, 98, 98, CYAN)
 
     # next instruction — right aligned
-    ny = 668
-    mixed(d, next, 2352, ny, 37, 37, (124, 146, 166), anchor="rm", latin=F_REG)
+    ny = 681
+    mixed(d, next, 2352, ny, 46, 46, (124, 146, 166), anchor="rm", latin=F_REG)
 
-    # ---------------- traffic block ----------------
-    sep_y = 726
-    d.line([(1102, sep_y), (2352, sep_y)], fill=(52, 82, 102, 110), width=2)
-
-    spaced(d, "路况", 1102, 786, 21, (120, 142, 162), tracking=0.3)
-    spaced(d, "TRAFFIC", 1160, 786, 19, (72, 92, 110), tracking=0.24)
-
-    # ETA: "剩余 5.2 km · 12 分钟"
-    eta_f = fnt(F_BOLD, 60)
-    tw = mixed_width(d, "剩余 " + remain + " km · ", 25, 25, latin=F_REG)
-    nw = d.textlength(eta, font=eta_f)
-    mw = mixed_width(d, "分钟", 27, 27)
-    total_w = tw + nw + 6 + mw
-    sx = 2352 - total_w
-    mixed(d, "剩余 " + remain + " km · ", sx, 788, 25, 25, (132, 152, 170), latin=F_REG)
-    d.text((sx + tw, 786), eta, font=eta_f, fill=WHITE, anchor="lm")
-    mixed(d, "分钟", sx + tw + nw + 8, 790, 27, 27, (150, 170, 188))
-
-    # bar
-    bx0, bx1 = 1102, 2352
-    by0, by1 = 836, 932
+    # ---------------- traffic / bottom-right info ----------------
+    # 当前 HUD：右上方小号路况条 + 右下“剩余里程 / 预计用时”。
     total = sum(traffic)
-    gap = 6
-    labels = [("畅通", GREEN), ("缓行", AMBER), ("拥堵", RED)]
+    bx0, bx1 = 1700, 2352
+    by0, by1 = 758, 798
+    mixed(d, "前方路况", bx0, 744, 20, 20, WHITE)
+    d.rounded_rectangle([bx0, by0, bx1, by1], radius=8, fill=(15, 21, 29, 255))
+    gap = 4
+    usable = (bx1 - bx0) - gap * 2
+    colors = [GREEN, AMBER, RED]
     cur = bx0
-    segs = []
-    for v in traffic:
-        w = (bx1 - bx0 - gap * 2) * v / total
-        segs.append((cur, cur + w))
-        cur += w + gap
-    bar = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    bd = ImageDraw.Draw(bar)
-    bd.rounded_rectangle([bx0, by0, bx1, by1], radius=12, fill=(15, 21, 29, 255),
-                         outline=(44, 64, 80, 190), width=2)
-    for i, (sx0, sx1) in enumerate(segs):
-        color = labels[i][1]
-        bd.rounded_rectangle([sx0, by0, sx1, by1], radius=10, fill=color + (232,))
-        n = max(1, int((sx1 - sx0) / 26))
-        for k in range(1, n):
-            xx = sx0 + (sx1 - sx0) * k / n
-            bd.line([(xx, by0 + 10), (xx, by1 - 10)], fill=(0, 0, 0, 14), width=1)
-    # labels on top, after ticks
-    for i, (sx0, sx1) in enumerate(segs):
-        label = labels[i][0]
-        if (sx1 - sx0) > 300:
-            label = f"{label} · {traffic[i]:.1f} km"
-        w = mixed_width(bd, label, 28, 28, latin=F_BOLD)
-        mixed(bd, label, (sx0 + sx1 - w) / 2, (by0 + by1) / 2 - 1, 28, 28,
-              (8, 14, 18, 255), anchor="lm")
-    img.alpha_composite(bar)
-    d.text((bx0, by1 + 12), "起点", font=fnt(F_CN, 19), fill=(78, 96, 112), anchor="lt")
-    d.text((bx1, by1 + 12), "终点", font=fnt(F_CN, 19), fill=(78, 96, 112), anchor="rt")
+    for i in range(3):
+        w = usable * traffic[i] / total
+        if w > 1:
+            d.rounded_rectangle([cur, by0, cur + w, by1], radius=6,
+                                fill=colors[i] + (255,))
+            cur += w + gap
+
+    # 当前 HUD 的右下信息行，字号 64。
+    for label, value, yy in [("剩余里程", f"{remain} km", 940),
+                              ("预计用时", f"{eta} 分钟", 1016)]:
+        d.text((1700, yy), label, font=fnt(F_CN, 64), fill=WHITE, anchor="ls")
+        lw = d.textlength(label, font=fnt(F_CN, 64))
+        mixed(d, value, 1700 + lw + 24, yy, 64, 64, WHITE,
+              anchor="ls", latin=F_BOLD)
+
+    # 当前 HUD 红绿灯：底部居中的一体化倒计时牌。
+    if light:
+        draw_current_light(d, light[0], light[1], light[2])
+
+    # 摄像头提示（当前 HUD 会在车速区叠加）
+    if camera:
+        draw_camera_badge(d, camera[0], camera[1], camera[2])
 
     # frame + vignette
     corner_brackets(img)
