@@ -18,6 +18,7 @@ public class HudApp extends Application {
     @Override
     public void onCreate() {
         super.onCreate();
+        HudLog.ensureAttached(this);
         final Thread.UncaughtExceptionHandler previous =
                 Thread.getDefaultUncaughtExceptionHandler();
         Thread.setDefaultUncaughtExceptionHandler(new Thread.UncaughtExceptionHandler() {
@@ -34,6 +35,7 @@ public class HudApp extends Application {
                     out.close();
                 } catch (Throwable ignored) {
                 }
+                HudLog.error("crash", "uncaught", error);
                 Log.e(TAG, "uncaught", error);
                 if (previous != null) {
                     previous.uncaughtException(thread, error);

@@ -78,6 +78,7 @@ public class DiscoveryResponder {
                 JSONObject reply = new JSONObject();
                 reply.put("magic", REPLY);
                 reply.put("port", WifiServer.PORT);
+                reply.put("logPort", BridgeLogServer.PORT);
                 reply.put("name", Build.MODEL == null ? "CarBridge" : Build.MODEL);
                 byte[] bytes = reply.toString().getBytes(Charset.forName("UTF-8"));
                 socket.send(new DatagramPacket(bytes, bytes.length,

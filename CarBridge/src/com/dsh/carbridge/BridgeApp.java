@@ -10,6 +10,7 @@ public class BridgeApp extends Application {
     @Override
     public void onCreate() {
         super.onCreate();
+        BridgeLogServer.start(this);
         final Thread.UncaughtExceptionHandler previous =
                 Thread.getDefaultUncaughtExceptionHandler();
         Thread.setDefaultUncaughtExceptionHandler(new Thread.UncaughtExceptionHandler() {

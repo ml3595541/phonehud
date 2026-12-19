@@ -58,6 +58,7 @@ public class BridgeService extends Service {
         super.onCreate();
         running = true;
         status = "正在启动";
+        BridgeLogServer.start(this);
         BridgeLog.log("service", "onCreate/start");
         startForegroundNotification();
         ObdManager.startAuto(this);

@@ -72,6 +72,7 @@ final class HookTcpSource {
                     if (line.length() > 65536) {
                         continue;
                     }
+                    HudLog.log("hook-rx", line);
                     BridgeFrameParser.parseHookLine(line, state);
                     if (listener != null) {
                         listener.onData();

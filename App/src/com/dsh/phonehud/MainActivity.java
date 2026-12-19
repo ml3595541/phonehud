@@ -16,6 +16,7 @@ import android.content.ComponentName;
 import android.content.SharedPreferences;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
+import android.database.Cursor;
 import android.net.wifi.WifiManager;
 import android.net.Uri;
 import android.os.BatteryManager;
@@ -25,6 +26,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.PowerManager;
 import android.os.SystemClock;
+import android.provider.DocumentsContract;
 import android.provider.Settings;
 import android.text.InputType;
 import android.view.View;
@@ -60,6 +62,7 @@ public class MainActivity extends Activity implements HudView.Listener {
     private static final int REQ_LOCATION = 1001;
     private static final int REQ_EXPORT = 1002;
     private static final int REQ_BT = 1003;
+    private static final int REQ_HUD_LOG_DIR = 1004;
     private static final int SRC_DEMO = 0;
     private static final int SRC_CAR = 1;
     private static final int SRC_NONE = 2;
@@ -105,6 +108,10 @@ public class MainActivity extends Activity implements HudView.Listener {
     private boolean screenOffByApp;
     private boolean everConnected;
     private long disconnectedSince;
+    private CheckBox hudLogCheck;
+    private TextView hudLogStatus;
+    private Button hudLogShareButton;
+    private boolean hudLogEnablePick;
 
     private final Runnable ticker = new Runnable() {
         @Override
@@ -237,6 +244,8 @@ public class MainActivity extends Activity implements HudView.Listener {
             speedComp[i] = Math.max(-5, Math.min(15, v));
         }
         logLifecycle("onCreate");
+        initHudLoggingOnLaunch();
+        HudLog.log("app", "onCreate");
         dpm = (DevicePolicyManager) getSystemService(DEVICE_POLICY_SERVICE);
         screenAdmin = new ComponentName(this, ScreenAdminReceiver.class);
         state = new HudState();
@@ -464,6 +473,8 @@ public class MainActivity extends Activity implements HudView.Listener {
             gps.stop();
             gps = null;
         }
+        HudLog.log("app", "onDestroy");
+        HudLog.detach();
     }
 
     @Override
@@ -749,6 +760,195 @@ public class MainActivity extends Activity implements HudView.Listener {
         }
     }
 
+    private void initHudLoggingOnLaunch() {
+        if (!prefs.getBoolean("hudLogEnabled", false)) {
+            HudLog.detach();
+            return;
+        }
+        if (!HudLog.ensureAttached(this)) {
+            prefs.edit().putBoolean("hudLogEnabled", false)
+                    .putBoolean("hudLogFolderPromptPending", false).apply();
+        }
+    }
+
+    private void pickHudLogFolder() {
+        try {
+            Intent pick = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+            pick.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION
+                    | Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                    | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+            startActivityForResult(pick, REQ_HUD_LOG_DIR);
+        } catch (Throwable t) {
+            hudLogEnablePick = false;
+            Toast.makeText(this, "无法打开文件夹选择器", Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private String hudLogFolderName(Uri tree) {
+        try {
+            String id = DocumentsContract.getTreeDocumentId(tree);
+            Uri doc = DocumentsContract.buildDocumentUriUsingTree(tree, id);
+            Cursor cursor = getContentResolver().query(doc,
+                    new String[]{DocumentsContract.Document.COLUMN_DISPLAY_NAME},
+                    null, null, null);
+            if (cursor != null) {
+                try {
+                    if (cursor.moveToFirst()) {
+                        String name = cursor.getString(0);
+                        if (name != null && !name.trim().isEmpty()) return name;
+                    }
+                } finally {
+                    cursor.close();
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        return tree.getLastPathSegment() == null ? "已选文件夹" : tree.getLastPathSegment();
+    }
+
+    private void handleHudLogFolderResult(int resultCode, Intent data) {
+        boolean wasPick = hudLogEnablePick;
+        hudLogEnablePick = false;
+        if (resultCode != RESULT_OK || data == null || data.getData() == null) {
+            if (wasPick) {
+                prefs.edit().putBoolean("hudLogEnabled", false).apply();
+                if (hudLogCheck != null) hudLogCheck.setChecked(false);
+                refreshHudLogUi();
+                Toast.makeText(this, "未选择日志文件夹，HUD 日志未开启", Toast.LENGTH_LONG).show();
+            }
+            return;
+        }
+        Uri tree = data.getData();
+        int flags = data.getFlags() & (Intent.FLAG_GRANT_READ_URI_PERMISSION
+                | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+        if (flags == 0) {
+            flags = Intent.FLAG_GRANT_READ_URI_PERMISSION
+                    | Intent.FLAG_GRANT_WRITE_URI_PERMISSION;
+        }
+        try {
+            getContentResolver().takePersistableUriPermission(tree, flags);
+        } catch (Throwable ignored) {
+        }
+        prefs.edit().putString("hudLogTreeUri", tree.toString())
+                .putString("hudLogFolderName", hudLogFolderName(tree))
+                .putBoolean("hudLogEnabled", true)
+                .putBoolean("hudLogFolderPromptPending", false)
+                .apply();
+        boolean ok = HudLog.attach(this);
+        if (!ok) {
+            prefs.edit().putBoolean("hudLogEnabled", false).apply();
+            if (hudLogCheck != null) hudLogCheck.setChecked(false);
+            Toast.makeText(this, "日志文件夹不可写，请重新选择", Toast.LENGTH_LONG).show();
+        } else {
+            HudLog.log("app", "HUD 日志目录已选择：" + tree);
+            Toast.makeText(this, "HUD 日志已开启", Toast.LENGTH_SHORT).show();
+        }
+        refreshHudLogUi();
+    }
+
+    private void refreshHudLogUi() {
+        if (hudLogStatus == null) return;
+        boolean enabled = prefs.getBoolean("hudLogEnabled", false);
+        String folder = prefs.getString("hudLogFolderName", "");
+        if (!enabled) {
+            hudLogStatus.setText("HUD 日志已关闭");
+            hudLogStatus.setTextColor(0xFF7E94A8);
+        } else if (folder == null || folder.trim().isEmpty()) {
+            hudLogStatus.setText("等待选择日志文件夹");
+            hudLogStatus.setTextColor(0xFFFFBA28);
+        } else {
+            hudLogStatus.setText("日志目录：" + folder);
+            hudLogStatus.setTextColor(0xFF00D67A);
+        }
+    }
+
+    private void showHudLogShareMenu() {
+        if (HudLog.folderUri(this) == null) {
+            Toast.makeText(this, "请先开启 HUD 日志并选择文件夹", Toast.LENGTH_LONG).show();
+            return;
+        }
+        String[] items = new String[]{"进入日志文件夹", "分享给桥接端"};
+        new AlertDialog.Builder(this)
+                .setTitle("HUD 日志分享")
+                .setItems(items, new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface dialog, int which) {
+                        if (which == 0) openHudLogFolder();
+                        else confirmHudLogShareToBridge();
+                    }
+                })
+                .setNegativeButton("取消", null)
+                .show();
+    }
+
+    private void openHudLogFolder() {
+        Uri tree = HudLog.folderUri(this);
+        if (tree == null) {
+            Toast.makeText(this, "尚未选择 HUD 日志文件夹", Toast.LENGTH_LONG).show();
+            return;
+        }
+        try {
+            Uri dir = DocumentsContract.buildDocumentUriUsingTree(tree,
+                    DocumentsContract.getTreeDocumentId(tree));
+            Intent open = new Intent(Intent.ACTION_VIEW);
+            open.setDataAndType(dir, DocumentsContract.Document.MIME_TYPE_DIR);
+            open.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION
+                    | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+            startActivity(open);
+        } catch (Throwable t) {
+            Toast.makeText(this, "无法打开日志文件夹，请在文件管理器中查看", Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private void confirmHudLogShareToBridge() {
+        new AlertDialog.Builder(this)
+                .setTitle("分享给桥接端")
+                .setMessage("桥接端也需要开启日志获取，才能正常接收。\n\n是否确认已经开启？")
+                .setPositiveButton("继续", new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface dialog, int which) {
+                        shareHudLogsToBridge();
+                    }
+                })
+                .setNegativeButton("返回", null)
+                .show();
+    }
+
+    private void shareHudLogsToBridge() {
+        if (hudLogShareButton != null) hudLogShareButton.setEnabled(false);
+        if (hudLogStatus != null) {
+            hudLogStatus.setTextColor(0xFF7E94A8);
+            hudLogStatus.setText("正在检查桥接端日志状态…");
+        }
+        HudLogSharer.share(this, new HudLogSharer.Callback() {
+            @Override
+            public void onProgress(final String text) {
+                runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (hudLogStatus != null) hudLogStatus.setText(text);
+                    }
+                });
+            }
+
+            @Override
+            public void onFinished(final boolean ok, final String message) {
+                runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (hudLogShareButton != null) hudLogShareButton.setEnabled(true);
+                        refreshHudLogUi();
+                        new AlertDialog.Builder(MainActivity.this)
+                                .setTitle(ok ? "HUD 日志已分享" : "HUD 日志分享失败")
+                                .setMessage(message)
+                                .setPositiveButton("知道了", null)
+                                .show();
+                    }
+                });
+            }
+        });
+    }
+
     private void showSettings() {
         int pad = dp(20);
         LinearLayout box = new LinearLayout(this);
@@ -798,6 +998,79 @@ public class MainActivity extends Activity implements HudView.Listener {
             }
         });
         box.addView(crashTop);
+
+        TextView sectionLog = new TextView(this);
+        sectionLog.setText("日志");
+        sectionLog.setTextColor(0xFF3AE2FF);
+        sectionLog.setTextSize(14f);
+        sectionLog.setPadding(0, dp(14), 0, dp(2));
+        box.addView(sectionLog);
+
+        hudLogCheck = new CheckBox(this);
+        hudLogCheck.setText("开启 HUD 日志获取");
+        hudLogCheck.setTextColor(0xFFECF6FF);
+        hudLogCheck.setTextSize(15f);
+        hudLogCheck.setChecked(prefs.getBoolean("hudLogEnabled", false));
+        hudLogCheck.setOnCheckedChangeListener(new android.widget.CompoundButton.OnCheckedChangeListener() {
+            @Override
+            public void onCheckedChanged(android.widget.CompoundButton buttonView, boolean isChecked) {
+                if (isChecked) {
+                    hudLogEnablePick = true;
+                    HudLog.detach();
+                    prefs.edit().remove("hudLogTreeUri").remove("hudLogFolderName").apply();
+                    pickHudLogFolder();
+                } else {
+                    hudLogEnablePick = false;
+                    prefs.edit().putBoolean("hudLogEnabled", false)
+                            .putBoolean("hudLogFolderPromptPending", false).apply();
+                    HudLog.detach();
+                    refreshHudLogUi();
+                    Toast.makeText(MainActivity.this, "HUD 日志已关闭", Toast.LENGTH_SHORT).show();
+                }
+            }
+        });
+        box.addView(hudLogCheck);
+
+        TextView hudLogHint = new TextView(this);
+        hudLogHint.setText("勾选后选择日志文件夹；开启后 HUD 写入 PhoneHUD-*.log。");
+        hudLogHint.setTextColor(0xFF7E94A8);
+        hudLogHint.setTextSize(12f);
+        hudLogHint.setPadding(0, 0, 0, dp(6));
+        box.addView(hudLogHint);
+
+        Button hudLogPick = new Button(this);
+        hudLogPick.setText("选择日志文件夹");
+        hudLogPick.setTextColor(0xFFECF6FF);
+        hudLogPick.setTextSize(14f);
+        hudLogPick.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                if (!prefs.getBoolean("hudLogEnabled", false)) {
+                    Toast.makeText(MainActivity.this, "请先勾选开启 HUD 日志获取", Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                hudLogEnablePick = false;
+                pickHudLogFolder();
+            }
+        });
+        box.addView(hudLogPick);
+
+        hudLogShareButton = new Button(this);
+        hudLogShareButton.setText("日志分享");
+        hudLogShareButton.setTextColor(0xFFECF6FF);
+        hudLogShareButton.setTextSize(14f);
+        hudLogShareButton.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) { showHudLogShareMenu(); }
+        });
+        box.addView(hudLogShareButton);
+
+        hudLogStatus = new TextView(this);
+        hudLogStatus.setTextSize(12f);
+        hudLogStatus.setTextColor(0xFF7E94A8);
+        hudLogStatus.setPadding(0, dp(4), 0, dp(4));
+        box.addView(hudLogStatus);
+        refreshHudLogUi();
 
         TextView sectionDisplay = new TextView(this);
         sectionDisplay.setText("显示与数据源");
@@ -1369,6 +1642,7 @@ public class MainActivity extends Activity implements HudView.Listener {
     }
 
     private void applySource() {
+        HudLog.log("source", "apply sourceMode=" + sourceMode);
         releaseWifiLock();
         carSource.stop();
         linkSource.stop();
@@ -1738,6 +2012,10 @@ public class MainActivity extends Activity implements HudView.Listener {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQ_HUD_LOG_DIR) {
+            handleHudLogFolderResult(resultCode, data);
+            return;
+        }
         if (requestCode != REQ_EXPORT || resultCode != RESULT_OK
                 || data == null || data.getData() == null) {
             return;

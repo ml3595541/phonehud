@@ -34,11 +34,13 @@ final class WifiDiscovery {
     static final class Device {
         final String ip;
         final int port;
+        final int logPort;
         final String name;
 
-        Device(String ip, int port, String name) {
+        Device(String ip, int port, int logPort, String name) {
             this.ip = ip;
             this.port = port;
+            this.logPort = logPort;
             this.name = name;
         }
     }
@@ -101,7 +103,7 @@ final class WifiDiscovery {
                     Socket socket = new Socket();
                     try {
                         socket.connect(new InetSocketAddress(ip, 8765), 120);
-                        return new Device(ip, 8765, "CarBridge (TCP)");
+                        return new Device(ip, 8765, 19803, "CarBridge (TCP)");
                     } catch (Throwable ignored) {
                         return null;
                     } finally {
@@ -186,10 +188,11 @@ final class WifiDiscovery {
                     }
                     String ip = packet.getAddress().getHostAddress();
                     int port = object.optInt("port", 8765);
+                    int logPort = object.optInt("logPort", 19803);
                     String name = object.optString("name", "CarBridge");
                     String key = ip + ":" + port;
                     if (!found.containsKey(key)) {
-                        found.put(key, new Device(ip, port, name));
+                        found.put(key, new Device(ip, port, logPort, name));
                     }
                 } catch (SocketTimeoutException ignored) {
                 } catch (Throwable ignored) {

@@ -176,6 +176,7 @@ public class WifiNavSource {
     }
 
     private void notifyStatus(boolean value, String text) {
+        HudLog.log("wifi", text);
         state.wifiConnected = value;
         state.wifiStatus = text;
         if (listener != null) {
@@ -184,6 +185,7 @@ public class WifiNavSource {
     }
 
     private void handle(String line) {
+        HudLog.log("wifi-rx", line);
         if (BridgeFrameParser.handle(line, state)) {
             if (!state.autoMode) {
                 state.source = "wifi";

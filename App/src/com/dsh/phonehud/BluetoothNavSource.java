@@ -106,6 +106,7 @@ public class BluetoothNavSource {
                 client.connect();
                 socket = client;
                 state.btConnected = true;
+                HudLog.log("bt", "connected " + mac);
                 if (listener != null) {
                     listener.onStatus(true);
                 }
@@ -123,6 +124,7 @@ public class BluetoothNavSource {
                 }
             } finally {
                 state.btConnected = false;
+                HudLog.log("bt", "disconnected");
                 if (listener != null) {
                     listener.onStatus(false);
                 }
@@ -136,6 +138,7 @@ public class BluetoothNavSource {
     }
 
     private void handle(String line) {
+        HudLog.log("bt-rx", line);
         // 自动模式：WiFi 数据新鲜时优先 WiFi，蓝牙只在 WiFi 掉线后接管
         if (state.autoMode
                 && SystemClock.elapsedRealtime() - state.lastWifiFrameMs < 2500L) {

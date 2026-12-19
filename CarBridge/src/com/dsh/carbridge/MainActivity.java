@@ -201,7 +201,7 @@ public class MainActivity extends Activity {
         side.addView(brand);
 
         TextView version = new TextView(this);
-        version.setText("3.5.36");
+        version.setText("3.5.37");
         version.setTextSize(11f);
         version.setTextColor(0xFF586C80);
         version.setTypeface(Typeface.MONOSPACE);
@@ -756,7 +756,7 @@ public class MainActivity extends Activity {
 
         LinearLayout about = card(c, "关于");
         TextView ver = new TextView(this);
-        ver.setText("CarBridge 3.5.36  ·  PhoneHUD 3.5.36\n"
+        ver.setText("CarBridge 3.5.37  ·  PhoneHUD 3.5.37\n"
                 + "OBD 采集为只读，不向 ECU 写入或复位。");
         ver.setTextSize(13f);
         ver.setTextColor(0xFFB8D8E8);

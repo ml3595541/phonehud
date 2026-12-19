@@ -1,8 +1,8 @@
 # PhoneHUD：闲置手机变身车载 HUD
 
-> 3.5.36 正式版 · 把吃灰的 Android 手机变成一块车载抬头显示：车速、导航、红绿灯读秒、前方路况，一屏显示。
+> 3.5.37 正式版 · 把吃灰的 Android 手机变成一块车载抬头显示：车速、导航、红绿灯读秒、前方路况，一屏显示。
 
-[![Release](https://img.shields.io/badge/release-3.5.36-3AE2FF)](https://github.com/ml3595541/phonehud/tree/main/release)
+[![Release](https://img.shields.io/badge/release-3.5.37-3AE2FF)](https://github.com/ml3595541/phonehud/tree/main/release)
 [![Android](https://img.shields.io/badge/Android-7.0%2B-3DDC84)](https://developer.android.com/)
 [![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
@@ -16,11 +16,15 @@ HUD 更新包推送说明：[docs/HUD_UPDATE.md](docs/HUD_UPDATE.md)
 
 运行日志说明：[docs/LOG.md](docs/LOG.md)
 
-## 本次 3.5.36 更新
+HUD 日志分享说明：[docs/HUD_LOG_SHARE.md](docs/HUD_LOG_SHARE.md)
+
+## 本次 3.5.37 更新
 
 - 修正 TPMS 换算：胎压 `0.2 psi/bit`、胎温 `0.65°C/bit`；
 - 283/256/248/251 → `2.4/2.2/2.1/2.2 bar`，55/54/49/51 → `22/21/18/19°C`；
 - HUD 胎压按 bar 显示并保留一位小数；
+- HUD 增加 HUD 日志开关和「日志分享」，桥接端增加 HUD 日志接收（19803）并保存到日志目录；
+- HUD 日志前缀 `PhoneHUD-`，桥接端日志前缀 `CarBridge-`；
 - 车机端 CarBridge 3.5.36 运行日志必须先选择目录再重启，且日志详细记录蓝牙/WiFi 发送帧、OBD 收发原始数据、异常与崩溃；
 - 车机端 CarBridge 3.5.35 日志详细记录蓝牙/WiFi 发送帧、OBD 收发原始数据、异常与崩溃，并修复左侧导航无法滑到「设置」；
 - 车机端 CarBridge 3.5.34 新增运行日志开关与文件夹选择，修复保活/设置页面无法向下滚动；
@@ -31,7 +35,7 @@ HUD 更新包推送说明：[docs/HUD_UPDATE.md](docs/HUD_UPDATE.md)
 - 中央车身缩小一半，传动轴仍保持连接；
 - 左侧里程/用时、右侧胎压/剩余油量各 15 秒轮换；
 - 时间行保持 24 小时制；时间、车内/车外温度、油耗、电压、水温居中显示；
-- CarBridge 3.5.36 采集标准 OBD 与奇瑞专属 Mode 22 数据，详见 [docs/OBD_DATA.md](docs/OBD_DATA.md)；
+- CarBridge 3.5.37 采集标准 OBD 与奇瑞专属 Mode 22 数据，详见 [docs/OBD_DATA.md](docs/OBD_DATA.md)；
 - 完整历史更新见 [CHANGELOG.md](CHANGELOG.md)。
 
 ### OBD 采集了什么
@@ -193,16 +197,16 @@ Release 里附带最新魔改包：
 
 从仓库 [release/](release/) 下载：
 
-- [PhoneHUD-3.5.36.apk](release/PhoneHUD-3.5.36.apk) → 手机
-- [CarBridge-3.5.36.apk](release/CarBridge-3.5.36.apk) → 车机
+- [PhoneHUD-3.5.37.apk](release/PhoneHUD-3.5.37.apk) → 手机
+- [CarBridge-3.5.37.apk](release/CarBridge-3.5.37.apk) → 车机
 - [高德车机版9.5红绿灯巡航v3版](https://github.com/ml3595541/phonehud/releases/download/v3.0.0/Amap-9.5-CruiseLights-v3.apk)（巡航红绿灯多方向，需卸载原猴哥包）
 - [热点模块 PhoneHUD-Hotspot-WorkingCycle](https://github.com/ml3595541/phonehud/releases/download/v3.5.7/PhoneHUD-Hotspot-WorkingCycle.zip)（Magisk，开机自动热点；SSID `SnownyCC`，密码 `28542874`）
 
 或：
 
 ```bash
-adb install -r release/PhoneHUD-3.5.36.apk
-adb install -r release/CarBridge-3.5.36.apk
+adb install -r release/PhoneHUD-3.5.37.apk
+adb install -r release/CarBridge-3.5.37.apk
 ```
 
 ### 2. 手机开热点
