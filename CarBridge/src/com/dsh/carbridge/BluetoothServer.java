@@ -34,6 +34,7 @@ public class BluetoothServer {
     private volatile OutputStream output;
     private Thread thread;
     private int sent;
+    private volatile String lastLoggedStatus = "";
 
     public BluetoothServer(Listener listener) {
         this.listener = listener;
@@ -157,6 +158,10 @@ public class BluetoothServer {
     }
 
     private void status(String text) {
+        if (text != null && !text.equals(lastLoggedStatus)) {
+            lastLoggedStatus = text;
+            BridgeLog.log("bt", text);
+        }
         if (listener != null) {
             listener.onStatus(text);
         }

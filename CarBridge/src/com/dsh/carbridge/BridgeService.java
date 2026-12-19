@@ -51,12 +51,14 @@ public class BridgeService extends Service {
     private Runnable requestTask;
     private Handler obdHandler;
     private Runnable obdTask;
+    private volatile String lastLoggedStatus = "";
 
     @Override
     public void onCreate() {
         super.onCreate();
         running = true;
         status = "正在启动";
+        BridgeLog.log("service", "onCreate/start");
         startForegroundNotification();
         ObdManager.startAuto(this);
         KeepAlive.schedule(this);
@@ -170,6 +172,7 @@ public class BridgeService extends Service {
                     .registerOnSharedPreferenceChangeListener(prefListener);
         } catch (Throwable t) {
             status = "注册广播失败: " + t.getClass().getSimpleName();
+            BridgeLog.log("service", status);
             Log.w(TAG, "register receiver failed", t);
         }
     }
@@ -193,6 +196,7 @@ public class BridgeService extends Service {
     private void startBluetoothServer() {
         if (!hasBtPermission()) {
             btStatus = "未授予附近设备/蓝牙权限";
+            BridgeLog.log("bt", btStatus);
             publishStatus();
             return;
         }
@@ -217,6 +221,7 @@ public class BridgeService extends Service {
 
     @Override
     public void onDestroy() {
+        BridgeLog.log("service", "onDestroy/stop");
         running = false;
         status = "已停止";
         KeepAlive.cancel(this);
@@ -444,6 +449,10 @@ public class BridgeService extends Service {
 
     private void publishStatus() {
         status = "BT: " + btStatus + " | WiFi: " + wifiStatus;
+        if (!status.equals(lastLoggedStatus)) {
+            lastLoggedStatus = status;
+            BridgeLog.log("service", status);
+        }
         Log.d(TAG, "status=" + status);
         updateNotification();
     }

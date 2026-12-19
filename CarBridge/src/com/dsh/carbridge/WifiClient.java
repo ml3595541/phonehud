@@ -33,6 +33,7 @@ public class WifiClient {
     private Thread thread;
     private String host = "";
     private int port = 19800;
+    private volatile String lastLoggedStatus = "";
 
     public WifiClient(Listener listener) {
         this.listener = listener;
@@ -140,6 +141,7 @@ public class WifiClient {
             } catch (Throwable t) {
                 if (running) {
                     lastError = "conn " + t.getClass().getSimpleName();
+                    BridgeLog.log("wifi", "connect failed: " + lastError);
                     Log.w(TAG, "wifi conn: " + t.getClass().getSimpleName());
                 }
             } finally {
@@ -170,6 +172,10 @@ public class WifiClient {
     }
 
     private void status(String text) {
+        if (text != null && !text.equals(lastLoggedStatus)) {
+            lastLoggedStatus = text;
+            BridgeLog.log("wifi", text);
+        }
         if (listener != null) {
             listener.onStatus(text);
         }

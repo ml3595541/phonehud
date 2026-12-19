@@ -129,6 +129,7 @@ final class ObdManager {
         for (int i = 0; i < available.length; i++) available[i] = true;
         currentFuelRate = 0f;
         status = "正在连接 OBD…";
+        BridgeLog.log("obd", "start device=" + (d == null ? "null" : d.getAddress()));
         thread = new Thread(new Runnable() {
             @Override
             public void run() {
@@ -153,6 +154,7 @@ final class ObdManager {
         }
         connected = false;
         status = "已断开";
+        BridgeLog.log("obd", "stop manual=" + manual);
     }
 
     static void resetTrip() {
@@ -188,6 +190,7 @@ final class ObdManager {
                 consecutiveFailures = 0;
                 connected = true;
                 status = "OBD 已连接";
+                BridgeLog.log("obd", "connected");
                 InputStream in = s.getInputStream();
                 OutputStream out = s.getOutputStream();
                 final BlockingQueue<Byte> rx = new LinkedBlockingQueue<>();
@@ -249,6 +252,7 @@ final class ObdManager {
                 if (running) {
                     status = "OBD 连接失败：" + t.getClass().getSimpleName()
                             + (t.getMessage() == null ? "" : "：" + t.getMessage());
+                    BridgeLog.log("obd", status);
                 }
             } finally {
                 connected = false;
@@ -268,6 +272,7 @@ final class ObdManager {
                 status = reset
                         ? "OBD 适配器已发送复位，5秒后重试"
                         : "OBD 适配器复位失败，5秒后重试";
+                BridgeLog.log("obd", status);
             } else {
                 status = "OBD 连接失败，5秒后重试";
             }

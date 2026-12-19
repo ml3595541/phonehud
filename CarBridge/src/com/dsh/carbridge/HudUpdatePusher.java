@@ -216,6 +216,7 @@ public final class HudUpdatePusher {
     }
 
     private static void finish(Callback callback, boolean ok, String text) {
+        BridgeLog.log("update", (ok ? "OK " : "FAIL ") + text);
         if (callback != null) callback.onFinished(ok, text);
     }
 }

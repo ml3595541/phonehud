@@ -7,8 +7,10 @@ import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothDevice;
 import android.content.DialogInterface;
 import android.content.Intent;
+import android.content.UriPermission;
 import android.content.pm.PackageManager;
 import android.graphics.Typeface;
+import android.database.Cursor;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Build;
@@ -16,6 +18,7 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.PowerManager;
+import android.provider.DocumentsContract;
 import android.provider.Settings;
 import android.text.InputType;
 import android.view.Gravity;
@@ -51,6 +54,7 @@ public class MainActivity extends Activity {
     private static final int REQ_NOTIF = 2003;
     private static final int REQ_OBD_BT = 2101;
     private static final int REQ_PICK_UPDATE = 2201;
+    private static final int REQ_LOG_DIR = 2301;
 
     private static final String[] PAGE_TITLES = {"总览", "连接", "OBD", "保活", "设置"};
     private static final String[] PAGE_KICKERS = {
@@ -71,11 +75,11 @@ public class MainActivity extends Activity {
     private int page = 0;
 
     private final TextView[] navItems = new TextView[5];
-    private final ScrollView[] pages = new ScrollView[5];
+    private final LinearLayout[] pages = new LinearLayout[5];
     private TextView headerKicker, headerTitle, headerSub, headerStatus;
     private LinearLayout sidebarStatusWrap;
     private TextView sidebarStatusText, sidebarStatusDetail;
-    private FrameLayout pageHost;
+    private ScrollView pageHost;
 
     // 总览
     private TextView overviewStatus, overviewChannels, overviewPhone, overviewFrame, overviewLight;
@@ -92,6 +96,9 @@ public class MainActivity extends Activity {
     // 设置
     private RadioGroup navSourceGroup;
     private CheckBox openAutoStartCheck;
+    private CheckBox logCheck;
+    private Button logFolderButton;
+    private TextView logStatus;
     private Button hudUpdateButton;
     private TextView hudUpdateStatus;
 
@@ -142,7 +149,10 @@ public class MainActivity extends Activity {
         root.addView(content, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f));
 
         content.addView(buildHeader());
-        pageHost = new FrameLayout(this);
+        pageHost = new ScrollView(this);
+        pageHost.setFillViewport(true);
+        pageHost.setVerticalScrollBarEnabled(true);
+        pageHost.setBackgroundColor(0xFF04070B);
         content.addView(pageHost, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
 
@@ -151,12 +161,9 @@ public class MainActivity extends Activity {
         pages[2] = buildObdPage();
         pages[3] = buildKeepalivePage();
         pages[4] = buildSettingsPage();
-        for (ScrollView pageView : pages) {
-            pageHost.addView(pageView, new FrameLayout.LayoutParams(
-                    FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
-        }
         setContentView(root);
         showPage(0);
+        initLoggingOnLaunch();
 
         if (getSharedPreferences("carbridge", MODE_PRIVATE)
                 .getBoolean("openAutoStart", true) && !BridgeService.running) {
@@ -192,7 +199,7 @@ public class MainActivity extends Activity {
         side.addView(brand);
 
         TextView version = new TextView(this);
-        version.setText("3.5.32");
+        version.setText("3.5.34");
         version.setTextSize(11f);
         version.setTextColor(0xFF586C80);
         version.setTypeface(Typeface.MONOSPACE);
@@ -292,12 +299,8 @@ public class MainActivity extends Activity {
         return header;
     }
 
-    private ScrollView newPage(LinearLayout content) {
-        ScrollView scroll = new ScrollView(this);
-        scroll.setFillViewport(true);
-        scroll.setBackgroundColor(0xFF04070B);
-        scroll.addView(content);
-        return scroll;
+    private LinearLayout newPage(LinearLayout content) {
+        return content;
     }
 
     private LinearLayout pageContent() {
@@ -307,7 +310,7 @@ public class MainActivity extends Activity {
         return content;
     }
 
-    private ScrollView buildOverviewPage() {
+    private LinearLayout buildOverviewPage() {
         LinearLayout c = pageContent();
 
         LinearLayout statusCard = card(c, "桥接服务");
@@ -329,8 +332,10 @@ public class MainActivity extends Activity {
             @Override
             public void onClick(View v) {
                 if (BridgeService.running) {
+                    BridgeLog.log("ui", "stop bridge");
                     stopService(new Intent(MainActivity.this, BridgeService.class));
                 } else {
+                    BridgeLog.log("ui", "start bridge");
                     startBridge();
                 }
             }
@@ -364,7 +369,7 @@ public class MainActivity extends Activity {
         return newPage(c);
     }
 
-    private ScrollView buildConnectionPage() {
+    private LinearLayout buildConnectionPage() {
         LinearLayout c = pageContent();
 
         LinearLayout phoneCard = card(c, "手机热点");
@@ -408,7 +413,7 @@ public class MainActivity extends Activity {
         return newPage(c);
     }
 
-    private ScrollView buildObdPage() {
+    private LinearLayout buildObdPage() {
         LinearLayout c = pageContent();
 
         LinearLayout conn = card(c, "OBD 连接");
@@ -508,7 +513,7 @@ public class MainActivity extends Activity {
         return newPage(c);
     }
 
-    private ScrollView buildKeepalivePage() {
+    private LinearLayout buildKeepalivePage() {
         LinearLayout c = pageContent();
         LinearLayout summary = card(c, "保活链路");
         TextView st = new TextView(this);
@@ -574,7 +579,7 @@ public class MainActivity extends Activity {
         return newPage(c);
     }
 
-    private ScrollView buildSettingsPage() {
+    private LinearLayout buildSettingsPage() {
         LinearLayout c = pageContent();
         LinearLayout navCard = card(c, "导航数据源");
         navSourceGroup = new RadioGroup(this);
@@ -599,6 +604,7 @@ public class MainActivity extends Activity {
                 public void onClick(View v) {
                     getSharedPreferences("carbridge", MODE_PRIVATE).edit()
                             .putInt("navSource", value).apply();
+                    BridgeLog.log("ui", "navSource=" + value);
                     Toast.makeText(MainActivity.this,
                             value == 1 ? "已切换高德原版广播" : "已切换魔改 TCP 数据源",
                             Toast.LENGTH_SHORT).show();
@@ -632,6 +638,71 @@ public class MainActivity extends Activity {
         hint.setPadding(0, dp(8), 0, 0);
         startCard.addView(hint);
 
+        LinearLayout logCard = card(c, "日志");
+        logCheck = new CheckBox(this);
+        logCheck.setText("开启运行日志");
+        logCheck.setTextSize(14f);
+        logCheck.setTextColor(0xFFECF6FF);
+        logCheck.setChecked(getSharedPreferences("carbridge", MODE_PRIVATE)
+                .getBoolean("loggingEnabled", false));
+        logCheck.setOnCheckedChangeListener(new android.widget.CompoundButton.OnCheckedChangeListener() {
+            @Override
+            public void onCheckedChanged(android.widget.CompoundButton buttonView, boolean isChecked) {
+                if (isChecked) {
+                    getSharedPreferences("carbridge", MODE_PRIVATE).edit()
+                            .putBoolean("loggingEnabled", true)
+                            .remove("logTreeUri")
+                            .remove("logFolderName")
+                            .apply();
+                    BridgeLog.detach();
+                    refreshLogUi();
+                    new AlertDialog.Builder(MainActivity.this)
+                            .setTitle("运行日志已开启")
+                            .setMessage("需要退出并重新进入 CarBridge 后生效。\n"
+                                    + "重新进入时会弹出文件夹选择，用于保存日志文件。")
+                            .setPositiveButton("退出应用", new DialogInterface.OnClickListener() {
+                                @Override
+                                public void onClick(DialogInterface dialog, int which) {
+                                    finishAffinity();
+                                }
+                            })
+                            .setNegativeButton("稍后", null)
+                            .show();
+                } else {
+                    getSharedPreferences("carbridge", MODE_PRIVATE).edit()
+                            .putBoolean("loggingEnabled", false).apply();
+                    BridgeLog.detach();
+                    refreshLogUi();
+                    toast("运行日志已关闭");
+                }
+            }
+        });
+        logCard.addView(logCheck);
+        TextView logHint = new TextView(this);
+        logHint.setText("开启后需退出并重新进入；重新进入时选择保存日志的文件夹。");
+        logHint.setTextSize(12f);
+        logHint.setTextColor(0xFF6E8496);
+        logHint.setPadding(0, dp(2), 0, dp(6));
+        logCard.addView(logHint);
+        logFolderButton = button("选择日志文件夹", false);
+        logFolderButton.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                if (!getSharedPreferences("carbridge", MODE_PRIVATE)
+                        .getBoolean("loggingEnabled", false)) {
+                    toast("请先开启运行日志");
+                    return;
+                }
+                pickLogFolder();
+            }
+        });
+        logCard.addView(logFolderButton);
+        logStatus = new TextView(this);
+        logStatus.setTextSize(12f);
+        logStatus.setTextColor(0xFF7E94A8);
+        logStatus.setPadding(0, dp(8), 0, 0);
+        logCard.addView(logStatus);
+
         LinearLayout updateCard = card(c, "HUD 更新");
         TextView updateDesc = new TextView(this);
         updateDesc.setText("选择手机端 HUD 的 APK，通过 WiFi 推送到 HUD。\n"
@@ -658,7 +729,7 @@ public class MainActivity extends Activity {
 
         LinearLayout about = card(c, "关于");
         TextView ver = new TextView(this);
-        ver.setText("CarBridge 3.5.32  ·  PhoneHUD 3.5.35\n"
+        ver.setText("CarBridge 3.5.34  ·  PhoneHUD 3.5.36\n"
                 + "OBD 采集为只读，不向 ECU 写入或复位。");
         ver.setTextSize(13f);
         ver.setTextColor(0xFFB8D8E8);
@@ -774,8 +845,14 @@ public class MainActivity extends Activity {
 
     private void showPage(int index) {
         page = Math.max(0, Math.min(4, index));
-        for (int i = 0; i < pages.length; i++) {
-            if (pages[i] != null) pages[i].setVisibility(i == page ? View.VISIBLE : View.GONE);
+        if (pageHost != null) {
+            pageHost.removeAllViews();
+            if (pages[page] != null) {
+                pageHost.addView(pages[page], new ScrollView.LayoutParams(
+                        ScrollView.LayoutParams.MATCH_PARENT,
+                        ScrollView.LayoutParams.WRAP_CONTENT));
+            }
+            pageHost.scrollTo(0, 0);
         }
         for (int i = 0; i < navItems.length; i++) {
             boolean active = i == page;
@@ -1061,6 +1138,92 @@ public class MainActivity extends Activity {
         } catch (Throwable t) { toast("请输入有效数字"); }
     }
 
+    private void initLoggingOnLaunch() {
+        boolean enabled = getSharedPreferences("carbridge", MODE_PRIVATE)
+                .getBoolean("loggingEnabled", false);
+        if (!enabled) {
+            BridgeLog.detach();
+            refreshLogUi();
+            return;
+        }
+        String raw = getSharedPreferences("carbridge", MODE_PRIVATE)
+                .getString("logTreeUri", "");
+        Uri tree = raw == null || raw.trim().isEmpty() ? null : Uri.parse(raw);
+        if (tree == null || !BridgeLog.hasWritePermission(this, tree)) {
+            getSharedPreferences("carbridge", MODE_PRIVATE).edit()
+                    .remove("logTreeUri").remove("logFolderName").apply();
+            refreshLogUi();
+            pickLogFolder();
+            return;
+        }
+        if (!BridgeLog.attach(this)) {
+            refreshLogUi();
+            pickLogFolder();
+            return;
+        }
+        BridgeLog.log("app", "MainActivity started, logging enabled");
+        refreshLogUi();
+    }
+
+    private void pickLogFolder() {
+        if (Build.VERSION.SDK_INT < 21) {
+            toast("日志文件夹选择需要 Android 5.0 及以上");
+            return;
+        }
+        try {
+            Intent pick = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+            pick.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION
+                    | Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                    | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+            startActivityForResult(pick, REQ_LOG_DIR);
+        } catch (Throwable t) {
+            toast("无法打开文件夹选择器");
+        }
+    }
+
+    private String logFolderName(Uri tree) {
+        try {
+            String id = DocumentsContract.getTreeDocumentId(tree);
+            Uri doc = DocumentsContract.buildDocumentUriUsingTree(tree, id);
+            Cursor cursor = getContentResolver().query(doc,
+                    new String[]{DocumentsContract.Document.COLUMN_DISPLAY_NAME},
+                    null, null, null);
+            if (cursor != null) {
+                try {
+                    if (cursor.moveToFirst()) {
+                        String name = cursor.getString(0);
+                        if (name != null && !name.trim().isEmpty()) return name;
+                    }
+                } finally {
+                    cursor.close();
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        return tree.getLastPathSegment() == null ? "已选文件夹" : tree.getLastPathSegment();
+    }
+
+    private void refreshLogUi() {
+        if (logCheck == null || logStatus == null) return;
+        boolean enabled = getSharedPreferences("carbridge", MODE_PRIVATE)
+                .getBoolean("loggingEnabled", false);
+        logFolderButton.setEnabled(enabled);
+        if (!enabled) {
+            logStatus.setText("日志已关闭");
+            logStatus.setTextColor(0xFF7E94A8);
+            return;
+        }
+        String folder = getSharedPreferences("carbridge", MODE_PRIVATE)
+                .getString("logFolderName", "");
+        if (folder == null || folder.trim().isEmpty()) {
+            logStatus.setText("等待选择日志文件夹");
+            logStatus.setTextColor(0xFFFFBA28);
+        } else {
+            logStatus.setText("日志目录：" + folder);
+            logStatus.setTextColor(0xFF00D67A);
+        }
+    }
+
     private void pickHudUpdatePackage() {
         try {
             Intent pick = new Intent(Intent.ACTION_OPEN_DOCUMENT);
@@ -1085,6 +1248,7 @@ public class MainActivity extends Activity {
     }
 
     private void startHudUpdatePush(final Uri uri) {
+        BridgeLog.log("ui", "HUD update push requested");
         if (hudUpdateButton != null) hudUpdateButton.setEnabled(false);
         if (hudUpdateStatus != null) {
             hudUpdateStatus.setTextColor(0xFF7E94A8);
@@ -1148,6 +1312,7 @@ public class MainActivity extends Activity {
                         catch (Throwable t) { p = 19800; }
                         getSharedPreferences("carbridge", MODE_PRIVATE).edit()
                                 .putString("phoneIp", host).putInt("phonePort", p).apply();
+                        BridgeLog.log("ui", "phone target=" + host + ":" + p);
                         if (BridgeService.running) {
                             stopService(new Intent(MainActivity.this, BridgeService.class));
                             startBridge();
@@ -1299,6 +1464,33 @@ public class MainActivity extends Activity {
         if (requestCode == REQ_PICK_UPDATE && resultCode == RESULT_OK && data != null
                 && data.getData() != null) {
             startHudUpdatePush(data.getData());
+        }
+        if (requestCode == REQ_LOG_DIR && resultCode == RESULT_OK && data != null
+                && data.getData() != null) {
+            Uri tree = data.getData();
+            int flags = data.getFlags() & (Intent.FLAG_GRANT_READ_URI_PERMISSION
+                    | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+            if (flags == 0) {
+                flags = Intent.FLAG_GRANT_READ_URI_PERMISSION
+                        | Intent.FLAG_GRANT_WRITE_URI_PERMISSION;
+            }
+            try {
+                getContentResolver().takePersistableUriPermission(tree, flags);
+            } catch (Throwable ignored) {
+            }
+            getSharedPreferences("carbridge", MODE_PRIVATE).edit()
+                    .putString("logTreeUri", tree.toString())
+                    .putString("logFolderName", logFolderName(tree))
+                    .apply();
+            boolean ok = BridgeLog.attach(this);
+            if (ok) {
+                BridgeLog.log("app", "日志目录已选择：" + tree);
+            } else {
+                getSharedPreferences("carbridge", MODE_PRIVATE).edit()
+                        .remove("logTreeUri").remove("logFolderName").apply();
+                toast("日志文件夹不可写，请重新选择");
+            }
+            refreshLogUi();
         }
     }
 
