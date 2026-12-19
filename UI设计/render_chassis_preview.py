@@ -38,21 +38,37 @@ def draw_chassis(d, x, values):
 CHASSIS_VALUES = [("2.80", 2.80), ("2.54", 2.54), ("2.45", 2.45), ("2.48", 2.48)]
 
 
-def draw_trip(d, show_time=False):
-    # 左侧仍显示里程/用时轮换；本预览只演示里程+胎压状态
+def draw_tire_trip(d, show_time=False):
+    # 与当前 HUD 3.5.33 的“里程 + 胎压”状态一致
     R.spaced(d, "里程", 320, 905, 76, R.WHITE, anchor="ls", tracking=0.09)
     fv = R.fnt(R.F_MONO, 100)
     d.text((320, 1010), "5.2", font=fv, fill=R.WHITE, anchor="ls")
     d.text((320 + d.textlength("5.2", font=fv) + 14, 1008), "km",
            font=R.fnt(R.F_REG, 46), fill=R.WHITE, anchor="ls")
-
     draw_chassis(d, 610, CHASSIS_VALUES)
 
 
-R.draw_trip_and_tires = draw_trip
-img = R.build(clock="18:45", show_time=False)
-img.save("preview-hud-3.5.31-chassis-vertical-bignum.png")
-# 放大胎压区域，便于查看示意图
-img.crop((550, 850, 1110, 1080)).resize((1400, 575), Image.LANCZOS).save(
-    "preview-hud-3.5.31-chassis-vertical-bignum-closeup.png")
+def render_state(show_time):
+    if show_time:
+        R.draw_trip_and_tires = original_trip
+    else:
+        R.draw_trip_and_tires = draw_tire_trip
+    return R.build(clock="18:45", show_time=show_time)
+
+
+original_trip = R.draw_trip_and_tires
+
+# 两个轮换状态
+render_state(False).save("preview-hud-3.5.33-final-mileage-tire.png")
+render_state(True).save("preview-hud-3.5.33-final-time-fuel.png")
+
+# 胎压细节 / 颜色测试
+img = render_state(False)
+img.crop((600, 810, 1080, 1080)).resize((1440, 810), Image.LANCZOS).save(
+    "preview-hud-3.5.33-final-tire-closeup.png")
+CHASSIS_VALUES = [("2.80", 2.80), ("2.10", 2.10), ("1.90", 1.90), ("2.90", 2.90)]
+img = render_state(False)
+img.save("preview-hud-3.5.33-final-tire-colors.png")
+img.crop((600, 810, 1080, 1080)).resize((1440, 810), Image.LANCZOS).save(
+    "preview-hud-3.5.33-final-tire-colors-closeup.png")
 print("ok")
