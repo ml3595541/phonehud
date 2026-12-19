@@ -17,12 +17,13 @@
 - 修正 TPMS 换算：胎压 `0.2 psi/bit`、胎温 `0.65°C/bit`；
 - 283/256/248/251 → `2.4/2.2/2.1/2.2 bar`，55/54/49/51 → `22/21/18/19°C`；
 - HUD 胎压按 bar 显示并保留一位小数；
+- 车机端 CarBridge 3.5.32 改为五页分类 UI，并移除开启热点功能；
 - 胎压面板：竖置简易底盘，四轮、前后轴、中央车身、传动轴和差速器；
 - 去掉“胎压”标题，胎压数字放大到 38px，放在四个轮胎外侧；
 - 中央车身缩小一半，传动轴仍保持连接；
 - 左侧里程/用时、右侧胎压/剩余油量各 15 秒轮换；
 - 时间行保持 24 小时制；时间、车内/车外温度、油耗、电压、水温居中显示；
-- CarBridge 3.5.30 采集标准 OBD 与奇瑞专属 Mode 22 数据，详见 [docs/OBD_DATA.md](docs/OBD_DATA.md)；
+- CarBridge 3.5.32 采集标准 OBD 与奇瑞专属 Mode 22 数据，详见 [docs/OBD_DATA.md](docs/OBD_DATA.md)；
 - 完整历史更新见 [CHANGELOG.md](CHANGELOG.md)。
 
 ### OBD 采集了什么
@@ -185,7 +186,7 @@ Release 里附带最新魔改包：
 从仓库 [release/](release/) 下载：
 
 - [PhoneHUD-3.5.35.apk](release/PhoneHUD-3.5.35.apk) → 手机
-- [CarBridge-3.5.31.apk](release/CarBridge-3.5.31.apk) → 车机
+- [CarBridge-3.5.32.apk](release/CarBridge-3.5.32.apk) → 车机
 - [高德车机版9.5红绿灯巡航v3版](https://github.com/ml3595541/phonehud/releases/download/v3.0.0/Amap-9.5-CruiseLights-v3.apk)（巡航红绿灯多方向，需卸载原猴哥包）
 - [热点模块 PhoneHUD-Hotspot-WorkingCycle](https://github.com/ml3595541/phonehud/releases/download/v3.5.7/PhoneHUD-Hotspot-WorkingCycle.zip)（Magisk，开机自动热点；SSID `SnownyCC`，密码 `28542874`）
 
@@ -193,7 +194,7 @@ Release 里附带最新魔改包：
 
 ```bash
 adb install -r release/PhoneHUD-3.5.35.apk
-adb install -r release/CarBridge-3.5.31.apk
+adb install -r release/CarBridge-3.5.32.apk
 ```
 
 ### 2. 手机开热点
@@ -210,7 +211,7 @@ adb install -r release/CarBridge-3.5.31.apk
 
 ### 3. 车机填手机 IP
 
-CarBridge → 「设置手机热点 IP / 端口」：
+CarBridge → 「连接」页修改手机热点 IP / 端口：
 
 ```text
 手机 IP：192.168.43.1（以 HUD 显示为准）

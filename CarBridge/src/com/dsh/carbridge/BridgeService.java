@@ -78,16 +78,6 @@ public class BridgeService extends Service {
         } catch (Throwable ignored) {
         }
 
-        if (getSharedPreferences("carbridge", MODE_PRIVATE)
-                .getBoolean("autoHotspot", false)) {
-            HotspotController.enable(this, new HotspotController.Callback() {
-                @Override
-                public void onResult(boolean ok, String message) {
-                    status = message;
-                    publishStatus();
-                }
-            });
-        }
         btStatus = "启动中";
         wifiStatus = "启动中";
         startBluetoothServer();
