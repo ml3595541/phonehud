@@ -77,7 +77,8 @@ public class BridgeService extends Service {
                         "CarBridge::service");
                 wakeLock.acquire(12L * 60L * 60L * 1000L);
             }
-        } catch (Throwable ignored) {
+        } catch (Throwable t) {
+            BridgeLog.error("service", "init WiFi/PowerManager failed", t);
         }
 
         btStatus = "启动中";
@@ -120,6 +121,9 @@ public class BridgeService extends Service {
             @Override
             public void onReceive(Context context, Intent intent) {
                 int key = intent.getIntExtra("KEY_TYPE", 0);
+                android.os.Bundle rxBundle = intent.getExtras();
+                BridgeLog.log("amap-rx", "KEY=" + key + " "
+                        + (rxBundle == null ? "" : rxBundle.toString()));
                 if (key == 60073) {
                     lightFrames++;
                     android.os.Bundle bundle = intent.getExtras();
@@ -172,7 +176,7 @@ public class BridgeService extends Service {
                     .registerOnSharedPreferenceChangeListener(prefListener);
         } catch (Throwable t) {
             status = "注册广播失败: " + t.getClass().getSimpleName();
-            BridgeLog.log("service", status);
+            BridgeLog.error("service", status, t);
             Log.w(TAG, "register receiver failed", t);
         }
     }
@@ -301,6 +305,7 @@ public class BridgeService extends Service {
         hookClient = new HookTcpClient(new HookTcpClient.Listener() {
             @Override
             public void onLine(String line) {
+                BridgeLog.log("hook-rx", line);
                 handleHookLine(line);
             }
         });
@@ -353,6 +358,7 @@ public class BridgeService extends Service {
                 server.send(intent);
             }
         } catch (Throwable t) {
+            BridgeLog.error("hook", "hook line", t);
             Log.w(TAG, "hook line: " + t.getClass().getSimpleName());
         }
     }
@@ -443,6 +449,7 @@ public class BridgeService extends Service {
                 server.send(intent);
             }
         } catch (Throwable t) {
+            BridgeLog.error("service", "send obd failed", t);
             Log.w(TAG, "send obd failed", t);
         }
     }
@@ -461,6 +468,7 @@ public class BridgeService extends Service {
         try {
             startForeground(1, buildNotification());
         } catch (Throwable t) {
+            BridgeLog.error("service", "startForeground failed", t);
             Log.w(TAG, "startForeground failed", t);
         }
     }
@@ -472,7 +480,8 @@ public class BridgeService extends Service {
             if (manager != null) {
                 manager.notify(1, buildNotification());
             }
-        } catch (Throwable ignored) {
+        } catch (Throwable t) {
+            BridgeLog.error("service", "updateNotification failed", t);
         }
     }
 

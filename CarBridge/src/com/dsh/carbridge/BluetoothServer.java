@@ -77,10 +77,12 @@ public class BluetoothServer {
             serverSocket = adapter.listenUsingRfcommWithServiceRecord(NAME, UUID_SPP);
         } catch (SecurityException t) {
             status("缺少蓝牙/附近设备权限");
+            BridgeLog.error("bt", "listen permission denied", t);
             Log.w(TAG, "listen permission denied", t);
             return;
         } catch (Throwable t) {
             status("SPP 不可用: " + t.getClass().getSimpleName());
+            BridgeLog.error("bt", "listen failed", t);
             Log.w(TAG, "listen failed", t);
             return;
         }
@@ -144,11 +146,13 @@ public class BluetoothServer {
                 out.write(bytes);
                 out.flush();
             }
+            BridgeLog.log("bt-tx", line);
             sent++;
             if (sent <= 5 || sent % 200 == 0) {
                 Log.d(TAG, "sent=" + sent + " key=" + intent.getIntExtra("KEY_TYPE", 0));
             }
         } catch (Throwable t) {
+            BridgeLog.error("bt", "send failed", t);
             Log.w(TAG, "send failed", t);
             closeQuietly(clientSocket);
             clientSocket = null;

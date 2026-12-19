@@ -8,6 +8,7 @@ import android.net.Uri;
 import android.provider.DocumentsContract;
 import android.util.Log;
 
+import java.io.BufferedOutputStream;
 import java.io.OutputStream;
 import java.nio.charset.Charset;
 import java.text.SimpleDateFormat;
@@ -19,9 +20,14 @@ public final class BridgeLog {
 
     private static final String TAG = "CarBridge";
     private static final Charset UTF8 = Charset.forName("UTF-8");
+    private static final long MAX_FILE_BYTES = 8L * 1024L * 1024L;
     private static final Object LOCK = new Object();
     private static Context appContext;
+    private static OutputStream stream;
     private static Uri fileUri;
+    private static String baseName;
+    private static int fileIndex;
+    private static long fileBytes;
 
     private BridgeLog() {
     }
@@ -29,50 +35,34 @@ public final class BridgeLog {
     /** Creates a new per-session log in the currently selected SAF folder. */
     static boolean attach(Context context) {
         synchronized (LOCK) {
+            closeLocked();
             appContext = context.getApplicationContext();
-            SharedPreferences prefs = appContext.getSharedPreferences("carbridge", Context.MODE_PRIVATE);
+            SharedPreferences prefs = appContext.getSharedPreferences(
+                    "carbridge", Context.MODE_PRIVATE);
             if (!prefs.getBoolean("loggingEnabled", false)) {
-                fileUri = null;
                 return false;
             }
             String raw = prefs.getString("logTreeUri", "");
             if (raw == null || raw.trim().isEmpty()) {
-                fileUri = null;
                 return false;
             }
             Uri tree = Uri.parse(raw);
             if (!hasWritePermission(appContext, tree)) {
-                fileUri = null;
                 return false;
             }
             try {
-                Uri parent = DocumentsContract.buildDocumentUriUsingTree(tree,
-                        DocumentsContract.getTreeDocumentId(tree));
-                String stamp = new SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US)
-                        .format(new Date());
-                Uri created = DocumentsContract.createDocument(
-                        appContext.getContentResolver(), parent, "text/plain",
-                        "CarBridge-" + stamp + ".log");
-                if (created == null) {
-                    fileUri = null;
-                    return false;
+                baseName = "CarBridge-" + new SimpleDateFormat(
+                        "yyyyMMdd-HHmmss", Locale.US).format(new Date());
+                fileIndex = 1;
+                boolean ok = openFileLocked(tree);
+                if (ok) {
+                    Log.d(TAG, "log file created " + fileUri);
+                    writeHeaderLocked();
                 }
-                fileUri = created;
-                Log.d(TAG, "log file created " + created);
-                append("CarBridge 日志开始");
-                append("时间：" + new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US)
-                        .format(new Date()));
-                try {
-                    PackageInfo info = appContext.getPackageManager()
-                            .getPackageInfo(appContext.getPackageName(), 0);
-                    append("版本：" + info.versionName + " (" + info.versionCode + ")");
-                } catch (Throwable ignored) {
-                }
-                append("----------------------------------------");
-                return true;
+                return ok;
             } catch (Throwable t) {
                 Log.w(TAG, "log attach failed", t);
-                fileUri = null;
+                closeLocked();
                 return false;
             }
         }
@@ -80,13 +70,17 @@ public final class BridgeLog {
 
     static void detach() {
         synchronized (LOCK) {
+            closeLocked();
+            appContext = null;
             fileUri = null;
+            baseName = null;
         }
     }
 
     static boolean hasWritePermission(Context context, Uri tree) {
         try {
-            for (UriPermission permission : context.getContentResolver().getPersistedUriPermissions()) {
+            for (UriPermission permission : context.getContentResolver()
+                    .getPersistedUriPermissions()) {
                 if (permission.getUri().equals(tree) && permission.isWritePermission()) {
                     return true;
                 }
@@ -102,19 +96,101 @@ public final class BridgeLog {
         synchronized (LOCK) {
             String line = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.US)
                     .format(new Date()) + " [" + tag + "] " + msg;
-            append(line);
+            appendLocked(line);
         }
     }
 
-    private static void append(String line) {
-        if (fileUri == null || appContext == null) return;
-        try (OutputStream out = appContext.getContentResolver()
-                .openOutputStream(fileUri, "wa")) {
-            if (out == null) return;
-            out.write((line + "\n").getBytes(UTF8));
-            out.flush();
+    static void error(String tag, String message, Throwable error) {
+        String msg = message == null ? "" : message;
+        Log.w(TAG, "[" + tag + "] " + msg, error);
+        synchronized (LOCK) {
+            String line = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.US)
+                    .format(new Date()) + " [" + tag + "] ERROR " + msg
+                    + (error == null ? "" : "\n" + Log.getStackTraceString(error));
+            appendLocked(line);
+        }
+    }
+
+    private static boolean openFileLocked(Uri tree) throws Exception {
+        Uri parent = DocumentsContract.buildDocumentUriUsingTree(tree,
+                DocumentsContract.getTreeDocumentId(tree));
+        String name = fileIndex <= 1 ? baseName + ".log"
+                : baseName + "-" + fileIndex + ".log";
+        Uri created = DocumentsContract.createDocument(
+                appContext.getContentResolver(), parent, "text/plain", name);
+        if (created == null) {
+            return false;
+        }
+        OutputStream raw = appContext.getContentResolver().openOutputStream(created, "w");
+        if (raw == null) {
+            return false;
+        }
+        fileUri = created;
+        fileBytes = 0L;
+        stream = new BufferedOutputStream(raw, 64 * 1024);
+        return true;
+    }
+
+    private static void writeHeaderLocked() {
+        appendLocked("CarBridge 日志开始");
+        appendLocked("时间：" + new SimpleDateFormat(
+                "yyyy-MM-dd HH:mm:ss", Locale.US).format(new Date()));
+        try {
+            PackageInfo info = appContext.getPackageManager()
+                    .getPackageInfo(appContext.getPackageName(), 0);
+            appendLocked("版本：" + info.versionName + " (" + info.versionCode + ")");
+        } catch (Throwable ignored) {
+        }
+        appendLocked("----------------------------------------");
+    }
+
+    private static void appendLocked(String line) {
+        if (stream == null) return;
+        try {
+            byte[] bytes = (line + "\n").getBytes(UTF8);
+            if (fileBytes > 0L && fileBytes + bytes.length > MAX_FILE_BYTES) {
+                Uri tree = fileUri == null ? null : parseTree();
+                if (tree != null) {
+                    closeStreamLocked();
+                    fileIndex++;
+                    if (openFileLocked(tree)) {
+                        writeContinuationHeaderLocked();
+                    }
+                }
+            }
+            if (stream == null) return;
+            stream.write(bytes);
+            stream.flush();
+            fileBytes += bytes.length;
         } catch (Throwable t) {
             Log.w(TAG, "log write failed", t);
+            closeStreamLocked();
         }
+    }
+
+    private static void writeContinuationHeaderLocked() {
+        appendLocked("CarBridge 日志续 " + fileIndex + "  " + new SimpleDateFormat(
+                "yyyy-MM-dd HH:mm:ss", Locale.US).format(new Date()));
+    }
+
+    private static Uri parseTree() {
+        try {
+            String raw = appContext.getSharedPreferences("carbridge", Context.MODE_PRIVATE)
+                    .getString("logTreeUri", "");
+            return raw == null || raw.trim().isEmpty() ? null : Uri.parse(raw);
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
+    private static void closeStreamLocked() {
+        if (stream != null) {
+            try { stream.close(); } catch (Throwable ignored) { }
+            stream = null;
+        }
+    }
+
+    private static void closeLocked() {
+        closeStreamLocked();
     }
 }

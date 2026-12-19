@@ -50,6 +50,7 @@ public final class HudUpdatePusher {
             public void run() {
                 File temp = null;
                 try {
+                    BridgeLog.log("update", "push start");
                     progress(callback, "正在读取 HUD 更新包…");
                     String displayName = queryName(context, uri);
                     temp = new File(context.getCacheDir(), "hud-update-push.apk");
@@ -99,6 +100,7 @@ public final class HudUpdatePusher {
                                                 .getBytes(Charset.forName("UTF-8")), Base64.NO_WRAP)
                                 + "\nsize=" + total
                                 + "\nsha256=" + sha + "\n\n";
+                        BridgeLog.log("update-tx", header.replace("\n", " "));
                         out.write(header.getBytes(Charset.forName("US-ASCII")));
                         out.flush();
                         progress(callback, "正在推送 HUD 更新包…");
@@ -138,6 +140,7 @@ public final class HudUpdatePusher {
                         try { socket.close(); } catch (Throwable ignored) { }
                     }
                 } catch (Throwable t) {
+                    BridgeLog.error("update", "push failed", t);
                     Log.w(TAG, "hud update push failed", t);
                     String msg = t.getMessage();
                     if (msg == null || msg.trim().isEmpty()) {
@@ -212,6 +215,7 @@ public final class HudUpdatePusher {
     }
 
     private static void progress(Callback callback, String text) {
+        BridgeLog.log("update", text);
         if (callback != null) callback.onProgress(text);
     }
 

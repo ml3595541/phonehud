@@ -199,7 +199,7 @@ public class MainActivity extends Activity {
         side.addView(brand);
 
         TextView version = new TextView(this);
-        version.setText("3.5.34");
+        version.setText("3.5.35");
         version.setTextSize(11f);
         version.setTextColor(0xFF586C80);
         version.setTypeface(Typeface.MONOSPACE);
@@ -213,6 +213,12 @@ public class MainActivity extends Activity {
         lp.bottomMargin = dp(8);
         side.addView(line, lp);
 
+        ScrollView navScroll = new ScrollView(this);
+        navScroll.setVerticalScrollBarEnabled(true);
+        navScroll.setScrollbarFadingEnabled(false);
+        navScroll.setFillViewport(false);
+        LinearLayout navList = new LinearLayout(this);
+        navList.setOrientation(LinearLayout.VERTICAL);
         for (int i = 0; i < 5; i++) {
             final int index = i;
             TextView item = new TextView(this);
@@ -231,11 +237,13 @@ public class MainActivity extends Activity {
                     LinearLayout.LayoutParams.MATCH_PARENT, dp(48));
             ip.bottomMargin = dp(4);
             navItems[i] = item;
-            side.addView(item, ip);
+            navList.addView(item, ip);
         }
-
-        View spacer = new View(this);
-        side.addView(spacer, new LinearLayout.LayoutParams(1, 0, 1f));
+        navScroll.addView(navList, new ScrollView.LayoutParams(
+                ScrollView.LayoutParams.MATCH_PARENT,
+                ScrollView.LayoutParams.WRAP_CONTENT));
+        side.addView(navScroll, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
 
         sidebarStatusWrap = new LinearLayout(this);
         sidebarStatusWrap.setOrientation(LinearLayout.VERTICAL);
@@ -729,7 +737,7 @@ public class MainActivity extends Activity {
 
         LinearLayout about = card(c, "关于");
         TextView ver = new TextView(this);
-        ver.setText("CarBridge 3.5.34  ·  PhoneHUD 3.5.36\n"
+        ver.setText("CarBridge 3.5.35  ·  PhoneHUD 3.5.36\n"
                 + "OBD 采集为只读，不向 ECU 写入或复位。");
         ver.setTextSize(13f);
         ver.setTextColor(0xFFB8D8E8);
@@ -1177,6 +1185,7 @@ public class MainActivity extends Activity {
                     | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
             startActivityForResult(pick, REQ_LOG_DIR);
         } catch (Throwable t) {
+            BridgeLog.error("ui", "pick log folder failed", t);
             toast("无法打开文件夹选择器");
         }
     }
@@ -1450,7 +1459,10 @@ public class MainActivity extends Activity {
             else startService(intent);
             pendingStart = false;
             toast("桥接已启动");
-        } catch (Throwable t) { toast("启动失败：" + t.getClass().getSimpleName()); }
+        } catch (Throwable t) {
+            BridgeLog.error("ui", "start bridge failed", t);
+            toast("启动失败：" + t.getClass().getSimpleName());
+        }
     }
 
     private void toast(String s) {

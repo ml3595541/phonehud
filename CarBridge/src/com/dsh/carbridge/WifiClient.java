@@ -89,6 +89,7 @@ public class WifiClient {
             line = BridgeJson.fromIntent(intent);
         } catch (Throwable t) {
             lastError = "build key=" + key + " " + t.getClass().getSimpleName();
+            BridgeLog.error("wifi", "build failed key=" + key, t);
             Log.w(TAG, "wifi build failed key=" + key, t);
             return;
         }
@@ -97,6 +98,7 @@ public class WifiClient {
         }
         if (!queue.offer(line)) {
             // 积压时只保留最新一帧，避免旧数据排队造成延迟
+            BridgeLog.log("wifi-drop", line);
             queue.clear();
             queue.offer(line);
         }
@@ -141,7 +143,7 @@ public class WifiClient {
             } catch (Throwable t) {
                 if (running) {
                     lastError = "conn " + t.getClass().getSimpleName();
-                    BridgeLog.log("wifi", "connect failed: " + lastError);
+                    BridgeLog.error("wifi", "connect failed: " + lastError, t);
                     Log.w(TAG, "wifi conn: " + t.getClass().getSimpleName());
                 }
             } finally {
@@ -169,6 +171,7 @@ public class WifiClient {
         byte[] bytes = (line + "\n").getBytes(Charset.forName("UTF-8"));
         out.write(bytes);
         out.flush();
+        BridgeLog.log("wifi-tx", line);
     }
 
     private void status(String text) {

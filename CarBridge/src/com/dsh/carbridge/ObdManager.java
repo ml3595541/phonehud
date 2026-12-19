@@ -202,7 +202,8 @@ final class ObdManager {
                             while (running && (b = in.read()) >= 0) {
                                 rx.offer((byte) b);
                             }
-                        } catch (Throwable ignored) {
+                        } catch (Throwable t) {
+                            BridgeLog.error("obd", "reader failed", t);
                         }
                     }
                 }, "obd-reader");
@@ -252,7 +253,7 @@ final class ObdManager {
                 if (running) {
                     status = "OBD 连接失败：" + t.getClass().getSimpleName()
                             + (t.getMessage() == null ? "" : "：" + t.getMessage());
-                    BridgeLog.log("obd", status);
+                    BridgeLog.error("obd", status, t);
                 }
             } finally {
                 connected = false;
@@ -296,11 +297,13 @@ final class ObdManager {
             s = openSocket();
             s.connect();
             OutputStream out = s.getOutputStream();
+            BridgeLog.log("obd-tx", "ATZ");
             out.write("ATZ\r".getBytes(StandardCharsets.US_ASCII));
             out.flush();
             Thread.sleep(1500L);
             return true;
         } catch (Throwable t) {
+            BridgeLog.error("obd", "resetAdapter failed", t);
             return false;
         } finally {
             try { if (s != null) s.close(); } catch (Throwable ignored) { }
@@ -566,6 +569,7 @@ final class ObdManager {
 
     private static void sendAndRead(BlockingQueue<Byte> rx, OutputStream out,
                                     String cmd, long timeoutMs) throws Exception {
+        BridgeLog.log("obd-tx", cmd);
         out.write((cmd + "\r").getBytes(StandardCharsets.US_ASCII));
         out.flush();
         readResponse(rx, timeoutMs);
@@ -573,6 +577,7 @@ final class ObdManager {
 
     private static String exchange(BlockingQueue<Byte> rx, OutputStream out,
                                    String cmd, long timeoutMs) throws Exception {
+        BridgeLog.log("obd-tx", cmd);
         out.write((cmd + "\r").getBytes(StandardCharsets.US_ASCII));
         out.flush();
         return readResponse(rx, timeoutMs);
@@ -586,6 +591,7 @@ final class ObdManager {
 
     private static Long queryLong(BlockingQueue<Byte> rx, OutputStream out,
                                   String cmd, int byteCount, long timeoutMs) throws Exception {
+        BridgeLog.log("obd-tx", cmd);
         out.write((cmd + "\r").getBytes(StandardCharsets.US_ASCII));
         out.flush();
         String response = readResponse(rx, timeoutMs);
@@ -603,6 +609,7 @@ final class ObdManager {
         }
         String line = new String(buffer.toByteArray(), StandardCharsets.US_ASCII);
         lastRaw = line.replace("\r", " ").replace("\n", " ").trim();
+        BridgeLog.log("obd-rx", lastRaw);
         return line;
     }
 
