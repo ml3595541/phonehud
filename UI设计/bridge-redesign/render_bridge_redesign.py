@@ -191,7 +191,7 @@ def sidebar(img, d, active):
         d.rounded_rectangle([22, 22, 84, 84], radius=16, outline=CYAN, width=2)
     spaced(d, "CAR BRIDGE", 100, 30, 11, CYAN, 0.16)
     text(d, "车机桥接", 100, 51, 22, WHITE, CJK)
-    text(d, "3.5.32", 100, 82, 12, DIM, F_MONO)
+    text(d, "3.5.33", 100, 82, 12, DIM, F_MONO)
     d.line([(22, 120), (218, 120)], fill=(25, 50, 64, 255), width=1)
 
     items = [("总览", "overview"), ("连接", "link"), ("OBD", "obd"), ("保活", "shield"), ("设置", "gear")]
@@ -443,16 +443,20 @@ def page_settings():
     text(d, "手机 IP / 端口在「连接」中设置", 1136, 306, 13, DIM, CJK)
     text(d, "开机自动启动在「保活」中设置", 1136, 338, 13, DIM, CJK)
     text(d, "导航源切换后需重启桥接", 1136, 386, 13, AMBER, CJK)
-    card(d, 272, 552, 1300, 286, "关于")
-    versions = [("CarBridge", "3.5.32", "车机端桥接"), ("PhoneHUD", "3.5.35", "手机端 HUD"), ("OBD 数据", "3.5.31", "采集/转发")]
+    update = card(d, 272, 552, 620, 286, "HUD 更新")
+    text(d, "选择手机端 HUD 的 APK，通过 WiFi 推送到 HUD。", 300, 608, 14, MUTED, CJK)
+    text(d, "HUD 校验 SHA-256、包名、签名和版本后，", 300, 638, 13, DIM, CJK)
+    text(d, "再弹窗确认是否更新。", 300, 660, 13, DIM, CJK)
+    button(d, 300, 700, 190, 44, "推送 HUD 更新包", primary=True)
+    text(d, "尚未选择更新包", 516, 722, 13, DIM, CJK, "lm")
+    card(d, 912, 552, 660, 286, "关于")
+    versions = [("CarBridge", "3.5.33", "车机端桥接"), ("PhoneHUD", "3.5.36", "手机端 HUD"), ("OBD 数据", "3.5.33", "采集/转发")]
     for i, (name, ver, desc) in enumerate(versions):
-        x = 300 + i * 400
-        rrect(d, [x, 612, x+360, 720], 14, CARD2, (26, 62, 78, 255), 1)
-        text(d, name, x+18, 626, 17, WHITE, CJK)
-        text(d, ver, x+18, 654, 26, CYAN, F_MONO)
-        text(d, desc, x+18, 692, 12, DIM, CJK)
-    text(d, "OBD 采集为只读，不向 ECU 写入或复位；车辆控制与显示均在本机完成。", 300, 760, 13, DIM, CJK)
-    text(d, "本方案为 CarBridge 界面重设计，未修改 App。", 300, 790, 12, DIM, CJK)
+        y = 610 + i * 52
+        text(d, name, 940, y, 15, WHITE, CJK)
+        text(d, ver, 1080, y, 18, CYAN, F_MONO)
+        text(d, desc, 1240, y+2, 12, DIM, CJK)
+    text(d, "OBD 采集只读；更新仍需用户在 HUD 和系统中确认。", 940, 786, 12, DIM, CJK)
     return img
 
 def main():

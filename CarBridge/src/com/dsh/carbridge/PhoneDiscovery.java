@@ -27,10 +27,12 @@ final class PhoneDiscovery {
     static final class Device {
         final String ip;
         final int port;
+        final int updatePort;
 
-        Device(String ip, int port) {
+        Device(String ip, int port, int updatePort) {
             this.ip = ip;
             this.port = port;
+            this.updatePort = updatePort;
         }
     }
 
@@ -89,9 +91,11 @@ final class PhoneDiscovery {
                         continue;
                     }
                     int port = object.optInt("port", 19800);
+                    int updatePort = object.optInt("updatePort", HudUpdatePusher.UPDATE_PORT);
                     String ip = packet.getAddress().getHostAddress();
-                    Log.d(TAG, "phone found " + ip + ":" + port);
-                    return new Device(ip, port);
+                    Log.d(TAG, "phone found " + ip + ":" + port
+                            + " update=" + updatePort);
+                    return new Device(ip, port, updatePort);
                 } catch (Throwable ignored) {
                 }
             }

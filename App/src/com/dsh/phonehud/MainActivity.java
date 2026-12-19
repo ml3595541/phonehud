@@ -7,11 +7,14 @@ import android.app.admin.DevicePolicyManager;
 import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothDevice;
 import android.content.BroadcastReceiver;
+import android.content.ClipData;
 import android.content.Context;
+import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.ComponentName;
 import android.content.SharedPreferences;
+import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.net.wifi.WifiManager;
 import android.net.Uri;
@@ -94,6 +97,8 @@ public class MainActivity extends Activity implements HudView.Listener {
     private boolean gpsRunning;
     private boolean batteryRegistered;
     private WifiManager.WifiLock wifiLock;
+    private HudUpdateServer updateServer;
+    private File pendingUpdateFile;
     private DevicePolicyManager dpm;
     private ComponentName screenAdmin;
     private PowerManager.WakeLock wakeLock;
@@ -315,6 +320,24 @@ public class MainActivity extends Activity implements HudView.Listener {
                 hud.postInvalidate();
             }
         });
+        updateServer = new HudUpdateServer(this, new HudUpdateServer.Listener() {
+            @Override
+            public void onUpdateReady(final File file, final PackageInfo info) {
+                runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() { showUpdateReadyDialog(file, info); }
+                });
+            }
+
+            @Override
+            public void onUpdateRejected(final String reason) {
+                runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() { showUpdateRejectedDialog(reason); }
+                });
+            }
+        });
+        updateServer.start();
         btMac = prefs.getString("btMac", "");
         wifiHost = prefs.getString("wifiHost", "");
         wifiPort = 19800;
@@ -386,6 +409,7 @@ public class MainActivity extends Activity implements HudView.Listener {
                 == PackageManager.PERMISSION_GRANTED) {
             startGps();
         }
+        maybeInstallPendingUpdate();
     }
 
     @Override
@@ -427,6 +451,10 @@ public class MainActivity extends Activity implements HudView.Listener {
         }
         if (wifiSource != null) {
             wifiSource.stop();
+        }
+        if (updateServer != null) {
+            updateServer.stop();
+            updateServer = null;
         }
         if (hookSource != null) {
             hookSource.stop();
@@ -624,6 +652,101 @@ public class MainActivity extends Activity implements HudView.Listener {
     @Override
     public void onOpenSettings() {
         showSettings();
+    }
+
+    private void showUpdateReadyDialog(final File file, final PackageInfo info) {
+        if (isFinishing()) return;
+        String version = info.versionName == null ? String.valueOf(info.versionCode)
+                : info.versionName + " (" + info.versionCode + ")";
+        new AlertDialog.Builder(this)
+                .setTitle("HUD 更新包校验通过")
+                .setMessage("新版本：" + version
+                        + "\n包名：" + info.packageName
+                        + "\n签名：与当前 HUD 一致"
+                        + "\n\n是否更新？")
+                .setPositiveButton("更新", new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface dialog, int which) {
+                        requestInstallUpdate(file);
+                    }
+                })
+                .setNegativeButton("暂不更新", null)
+                .show();
+    }
+
+    private void showUpdateRejectedDialog(final String reason) {
+        if (isFinishing()) return;
+        new AlertDialog.Builder(this)
+                .setTitle("HUD 更新包校验失败")
+                .setMessage(reason == null ? "更新包不符合要求" : reason)
+                .setPositiveButton("知道了", null)
+                .show();
+    }
+
+    private void requestInstallUpdate(final File file) {
+        if (file == null || !file.exists()) {
+            Toast.makeText(this, "更新包文件不存在", Toast.LENGTH_LONG).show();
+            return;
+        }
+        if (Build.VERSION.SDK_INT >= 26
+                && !getPackageManager().canRequestPackageInstalls()) {
+            pendingUpdateFile = file;
+            new AlertDialog.Builder(this)
+                    .setTitle("需要允许安装未知应用")
+                    .setMessage("请允许 PhoneHUD 安装更新包，返回后会继续安装。")
+                    .setPositiveButton("去设置", new DialogInterface.OnClickListener() {
+                        @Override
+                        public void onClick(DialogInterface dialog, int which) {
+                            try {
+                                startActivity(new Intent(
+                                        Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                                        Uri.parse("package:" + getPackageName())));
+                            } catch (Throwable t) {
+                                Toast.makeText(MainActivity.this,
+                                        "请在系统设置里允许本应用安装未知应用",
+                                        Toast.LENGTH_LONG).show();
+                            }
+                        }
+                    })
+                    .setNegativeButton("取消", new DialogInterface.OnClickListener() {
+                        @Override
+                        public void onClick(DialogInterface dialog, int which) {
+                            pendingUpdateFile = null;
+                        }
+                    })
+                    .show();
+            return;
+        }
+        launchPackageInstaller(file);
+    }
+
+    private void maybeInstallPendingUpdate() {
+        if (pendingUpdateFile == null) return;
+        if (Build.VERSION.SDK_INT >= 26
+                && !getPackageManager().canRequestPackageInstalls()) {
+            return;
+        }
+        File file = pendingUpdateFile;
+        pendingUpdateFile = null;
+        launchPackageInstaller(file);
+    }
+
+    private void launchPackageInstaller(File file) {
+        if (file == null || !file.exists()) {
+            Toast.makeText(this, "更新包文件不存在", Toast.LENGTH_LONG).show();
+            return;
+        }
+        Uri uri = UpdateFileProvider.uriFor(file);
+        Intent install = new Intent(Intent.ACTION_VIEW);
+        install.setDataAndType(uri, "application/vnd.android.package-archive");
+        install.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        install.setClipData(ClipData.newRawUri("hud-update", uri));
+        try {
+            startActivity(install);
+        } catch (Throwable t) {
+            Toast.makeText(this, "无法打开系统安装界面：" + t.getMessage(),
+                    Toast.LENGTH_LONG).show();
+        }
     }
 
     private void showSettings() {

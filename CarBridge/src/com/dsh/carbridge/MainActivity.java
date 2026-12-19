@@ -50,6 +50,7 @@ public class MainActivity extends Activity {
     private static final int REQ_ENABLE = 2002;
     private static final int REQ_NOTIF = 2003;
     private static final int REQ_OBD_BT = 2101;
+    private static final int REQ_PICK_UPDATE = 2201;
 
     private static final String[] PAGE_TITLES = {"总览", "连接", "OBD", "保活", "设置"};
     private static final String[] PAGE_KICKERS = {
@@ -91,6 +92,8 @@ public class MainActivity extends Activity {
     // 设置
     private RadioGroup navSourceGroup;
     private CheckBox openAutoStartCheck;
+    private Button hudUpdateButton;
+    private TextView hudUpdateStatus;
 
     // OBD
     private BluetoothDevice obdDevice;
@@ -629,6 +632,30 @@ public class MainActivity extends Activity {
         hint.setPadding(0, dp(8), 0, 0);
         startCard.addView(hint);
 
+        LinearLayout updateCard = card(c, "HUD 更新");
+        TextView updateDesc = new TextView(this);
+        updateDesc.setText("选择手机端 HUD 的 APK，通过 WiFi 推送到 HUD。\n"
+                + "HUD 会校验 SHA-256、包名、签名和版本，校验通过后再让你选择是否更新。");
+        updateDesc.setTextSize(12f);
+        updateDesc.setTextColor(0xFF6E8496);
+        updateDesc.setLineSpacing(dp(3), 1f);
+        updateCard.addView(updateDesc);
+        hudUpdateButton = button("推送 HUD 更新包", true);
+        hudUpdateButton.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) { pickHudUpdatePackage(); }
+        });
+        LinearLayout.LayoutParams ulp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        ulp.topMargin = dp(8);
+        updateCard.addView(hudUpdateButton, ulp);
+        hudUpdateStatus = new TextView(this);
+        hudUpdateStatus.setText("尚未选择更新包");
+        hudUpdateStatus.setTextSize(12f);
+        hudUpdateStatus.setTextColor(0xFF7E94A8);
+        hudUpdateStatus.setPadding(0, dp(8), 0, 0);
+        updateCard.addView(hudUpdateStatus);
+
         LinearLayout about = card(c, "关于");
         TextView ver = new TextView(this);
         ver.setText("CarBridge 3.5.32  ·  PhoneHUD 3.5.35\n"
@@ -1034,6 +1061,63 @@ public class MainActivity extends Activity {
         } catch (Throwable t) { toast("请输入有效数字"); }
     }
 
+    private void pickHudUpdatePackage() {
+        try {
+            Intent pick = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+            pick.addCategory(Intent.CATEGORY_OPENABLE);
+            pick.setType("*/*");
+            pick.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{
+                    "application/vnd.android.package-archive",
+                    "application/zip",
+                    "application/octet-stream"
+            });
+            startActivityForResult(pick, REQ_PICK_UPDATE);
+        } catch (Throwable t) {
+            try {
+                Intent get = new Intent(Intent.ACTION_GET_CONTENT);
+                get.addCategory(Intent.CATEGORY_OPENABLE);
+                get.setType("*/*");
+                startActivityForResult(get, REQ_PICK_UPDATE);
+            } catch (Throwable t2) {
+                toast("无法打开文件选择器");
+            }
+        }
+    }
+
+    private void startHudUpdatePush(final Uri uri) {
+        if (hudUpdateButton != null) hudUpdateButton.setEnabled(false);
+        if (hudUpdateStatus != null) {
+            hudUpdateStatus.setTextColor(0xFF7E94A8);
+            hudUpdateStatus.setText("正在准备推送…");
+        }
+        HudUpdatePusher.push(this, uri, new HudUpdatePusher.Callback() {
+            @Override
+            public void onProgress(final String text) {
+                runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (hudUpdateStatus != null) hudUpdateStatus.setText(text);
+                    }
+                });
+            }
+
+            @Override
+            public void onFinished(final boolean ok, final String message) {
+                runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (hudUpdateButton != null) hudUpdateButton.setEnabled(true);
+                        if (hudUpdateStatus != null) {
+                            hudUpdateStatus.setText(message);
+                            hudUpdateStatus.setTextColor(ok ? 0xFF00D67A : 0xFFFFBA28);
+                        }
+                        toast(message);
+                    }
+                });
+            }
+        });
+    }
+
     private void showPhoneIpDialog() {
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
@@ -1212,6 +1296,10 @@ public class MainActivity extends Activity {
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
         if (requestCode == REQ_ENABLE && resultCode == RESULT_OK) startBridge();
+        if (requestCode == REQ_PICK_UPDATE && resultCode == RESULT_OK && data != null
+                && data.getData() != null) {
+            startHudUpdatePush(data.getData());
+        }
     }
 
     @Override

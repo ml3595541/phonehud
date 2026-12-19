@@ -76,6 +76,7 @@ final class PhoneDiscoveryResponder {
                 JSONObject reply = new JSONObject();
                 reply.put("magic", REPLY);
                 reply.put("port", WifiNavSource.PORT);
+                reply.put("updatePort", HudUpdateServer.PORT);
                 reply.put("name", Build.MODEL == null ? "PhoneHUD" : Build.MODEL);
                 byte[] bytes = reply.toString().getBytes(Charset.forName("UTF-8"));
                 socket.send(new DatagramPacket(bytes, bytes.length,
