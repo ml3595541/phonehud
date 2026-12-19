@@ -68,6 +68,12 @@ public final class BridgeLog {
         }
     }
 
+    static boolean isAttached() {
+        synchronized (LOCK) {
+            return stream != null;
+        }
+    }
+
     static void detach() {
         synchronized (LOCK) {
             closeLocked();

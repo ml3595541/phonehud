@@ -100,6 +100,7 @@ public class MainActivity extends Activity {
     private Button logFolderButton;
     private TextView logStatus;
     private boolean needLogFolderPick;
+    private boolean logEnablePick;
     private Button hudUpdateButton;
     private TextView hudUpdateStatus;
 
@@ -200,7 +201,7 @@ public class MainActivity extends Activity {
         side.addView(brand);
 
         TextView version = new TextView(this);
-        version.setText("3.5.35");
+        version.setText("3.5.36");
         version.setTextSize(11f);
         version.setTextColor(0xFF586C80);
         version.setTypeface(Typeface.MONOSPACE);
@@ -668,15 +669,28 @@ public class MainActivity extends Activity {
                     refreshLogUi();
                     new AlertDialog.Builder(MainActivity.this)
                             .setTitle("运行日志已开启")
-                            .setMessage("需要退出并重新进入 CarBridge 后生效。\n"
-                                    + "重新进入时会弹出文件夹选择，用于保存日志文件。")
-                            .setPositiveButton("退出应用", new DialogInterface.OnClickListener() {
+                            .setMessage("必须选择日志存放目录后，再退出并重新进入 CarBridge（重启桥接端）后生效。")
+                            .setPositiveButton("选择目录", new DialogInterface.OnClickListener() {
                                 @Override
                                 public void onClick(DialogInterface dialog, int which) {
-                                    finishAffinity();
+                                    logEnablePick = true;
+                                    pickLogFolder();
                                 }
                             })
-                            .setNegativeButton("稍后", null)
+                            .setNegativeButton("取消", new DialogInterface.OnClickListener() {
+                                @Override
+                                public void onClick(DialogInterface dialog, int which) {
+                                    logEnablePick = false;
+                                    getSharedPreferences("carbridge", MODE_PRIVATE).edit()
+                                            .putBoolean("loggingEnabled", false)
+                                            .putBoolean("logFolderPromptPending", false)
+                                            .apply();
+                                    BridgeLog.detach();
+                                    logCheck.setChecked(false);
+                                    refreshLogUi();
+                                }
+                            })
+                            .setCancelable(false)
                             .show();
                 } else {
                     getSharedPreferences("carbridge", MODE_PRIVATE).edit()
@@ -691,7 +705,7 @@ public class MainActivity extends Activity {
         });
         logCard.addView(logCheck);
         TextView logHint = new TextView(this);
-        logHint.setText("开启后需退出并重新进入；重新进入时选择保存日志的文件夹。");
+        logHint.setText("必须先选择日志存放目录，再退出并重新进入桥接端；否则日志不会写入。");
         logHint.setTextSize(12f);
         logHint.setTextColor(0xFF6E8496);
         logHint.setPadding(0, dp(2), 0, dp(6));
@@ -705,6 +719,7 @@ public class MainActivity extends Activity {
                     toast("请先开启运行日志");
                     return;
                 }
+                logEnablePick = false;
                 pickLogFolder();
             }
         });
@@ -741,7 +756,7 @@ public class MainActivity extends Activity {
 
         LinearLayout about = card(c, "关于");
         TextView ver = new TextView(this);
-        ver.setText("CarBridge 3.5.35  ·  PhoneHUD 3.5.36\n"
+        ver.setText("CarBridge 3.5.36  ·  PhoneHUD 3.5.36\n"
                 + "OBD 采集为只读，不向 ECU 写入或复位。");
         ver.setTextSize(13f);
         ver.setTextColor(0xFFB8D8E8);
@@ -899,6 +914,10 @@ public class MainActivity extends Activity {
         ObdManager.startAuto(this);
         handler.removeCallbacks(refresh);
         handler.post(refresh);
+        if (needLogFolderPick) {
+            needLogFolderPick = false;
+            pickLogFolder();
+        }
     }
 
     @Override
@@ -1164,6 +1183,10 @@ public class MainActivity extends Activity {
         if (tree == null || !BridgeLog.hasWritePermission(this, tree)) {
             getSharedPreferences("carbridge", MODE_PRIVATE).edit()
                     .remove("logTreeUri").remove("logFolderName").apply();
+            if (tree == null) {
+                getSharedPreferences("carbridge", MODE_PRIVATE).edit()
+                        .putBoolean("logFolderPromptPending", true).apply();
+            }
             if (getSharedPreferences("carbridge", MODE_PRIVATE)
                     .getBoolean("logFolderPromptPending", false)) {
                 needLogFolderPick = true;
@@ -1172,8 +1195,9 @@ public class MainActivity extends Activity {
             return;
         }
         if (!BridgeLog.attach(this)) {
-            needLogFolderPick = getSharedPreferences("carbridge", MODE_PRIVATE)
-                    .getBoolean("logFolderPromptPending", false);
+            getSharedPreferences("carbridge", MODE_PRIVATE).edit()
+                    .putBoolean("logFolderPromptPending", true).apply();
+            needLogFolderPick = true;
             refreshLogUi();
             return;
         }
@@ -1236,6 +1260,9 @@ public class MainActivity extends Activity {
                 .getString("logFolderName", "");
         if (folder == null || folder.trim().isEmpty()) {
             logStatus.setText("等待选择日志文件夹");
+            logStatus.setTextColor(0xFFFFBA28);
+        } else if (!BridgeLog.isAttached()) {
+            logStatus.setText("日志目录：" + folder + "（重启后生效）");
             logStatus.setTextColor(0xFFFFBA28);
         } else {
             logStatus.setText("日志目录：" + folder);
@@ -1487,33 +1514,55 @@ public class MainActivity extends Activity {
                 && data.getData() != null) {
             startHudUpdatePush(data.getData());
         }
-        if (requestCode == REQ_LOG_DIR && resultCode == RESULT_OK && data != null
-                && data.getData() != null) {
-            Uri tree = data.getData();
-            int flags = data.getFlags() & (Intent.FLAG_GRANT_READ_URI_PERMISSION
-                    | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
-            if (flags == 0) {
-                flags = Intent.FLAG_GRANT_READ_URI_PERMISSION
-                        | Intent.FLAG_GRANT_WRITE_URI_PERMISSION;
-            }
-            try {
-                getContentResolver().takePersistableUriPermission(tree, flags);
-            } catch (Throwable ignored) {
-            }
-            getSharedPreferences("carbridge", MODE_PRIVATE).edit()
-                    .putString("logTreeUri", tree.toString())
-                    .putString("logFolderName", logFolderName(tree))
-                    .putBoolean("logFolderPromptPending", false)
-                    .apply();
-            boolean ok = BridgeLog.attach(this);
-            if (ok) {
-                BridgeLog.log("app", "日志目录已选择：" + tree);
-            } else {
+        if (requestCode == REQ_LOG_DIR) {
+            if (resultCode == RESULT_OK && data != null && data.getData() != null) {
+                Uri tree = data.getData();
+                int flags = data.getFlags() & (Intent.FLAG_GRANT_READ_URI_PERMISSION
+                        | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+                if (flags == 0) {
+                    flags = Intent.FLAG_GRANT_READ_URI_PERMISSION
+                            | Intent.FLAG_GRANT_WRITE_URI_PERMISSION;
+                }
+                try {
+                    getContentResolver().takePersistableUriPermission(tree, flags);
+                } catch (Throwable ignored) {
+                }
+                String folder = logFolderName(tree);
                 getSharedPreferences("carbridge", MODE_PRIVATE).edit()
-                        .remove("logTreeUri").remove("logFolderName").apply();
-                toast("日志文件夹不可写，请重新选择");
+                        .putString("logTreeUri", tree.toString())
+                        .putString("logFolderName", folder)
+                        .putBoolean("logFolderPromptPending", false)
+                        .apply();
+                logEnablePick = false;
+                // The chosen folder must be used by a fresh process after restart.
+                BridgeLog.detach();
+                refreshLogUi();
+                new AlertDialog.Builder(MainActivity.this)
+                        .setTitle("日志目录已选择")
+                        .setMessage("目录：" + folder + "\n\n请退出并重新进入 CarBridge（重启桥接端）后开始写入日志。")
+                        .setPositiveButton("退出应用", new DialogInterface.OnClickListener() {
+                            @Override
+                            public void onClick(DialogInterface dialog, int which) {
+                                finishAffinity();
+                            }
+                        })
+                        .setNegativeButton("稍后", null)
+                        .show();
+            } else if (logEnablePick || getSharedPreferences("carbridge", MODE_PRIVATE)
+                    .getString("logTreeUri", "").isEmpty()) {
+                logEnablePick = false;
+                getSharedPreferences("carbridge", MODE_PRIVATE).edit()
+                        .putBoolean("loggingEnabled", false)
+                        .putBoolean("logFolderPromptPending", false)
+                        .apply();
+                BridgeLog.detach();
+                if (logCheck != null) logCheck.setChecked(false);
+                refreshLogUi();
+                toast("未选择日志目录，日志功能未开启");
+            } else {
+                refreshLogUi();
+                toast("未选择日志目录");
             }
-            refreshLogUi();
         }
     }
 
