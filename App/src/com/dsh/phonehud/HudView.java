@@ -735,7 +735,7 @@ public class HudView extends View {
 
         setText(pMono, 38f, WHITE, Paint.Align.CENTER);
         Paint.FontMetrics fm = pMono.getFontMetrics();
-        c.drawText(String.format(Locale.US, "%.2f", bar),
+        c.drawText(String.format(Locale.US, "%.1f", bar),
                 x + 50f, y + 23f - (fm.ascent + fm.descent) / 2f, pMono);
         setText(pText, 16f, MUTED, Paint.Align.CENTER);
         Paint.FontMetrics ufm = pText.getFontMetrics();

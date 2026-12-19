@@ -449,12 +449,14 @@ final class ObdManager {
             }
 
             setExtendedHeader(rx, out, "740", "750");
+            // 奇瑞 TPMS 原始字节：胎压 0.2 psi/bit；胎温 0.65°C/bit，偏移 -40°C。
+            // 283 kPa 等旧值来自错误的 ×1.6 公式；按仪表反向核对后应使用下面的原始换算。
             int[] pressureDids = {0x3404, 0x3405, 0x3406, 0x3407};
             for (int i = 0; i < pressureDids.length; i++) {
                 Integer v = query22Int(rx, out, String.format(Locale.US, "%04X",
                         pressureDids[i]));
                 if (v != null) {
-                    values[13 + i] = (float) (v * 1.6f);
+                    values[13 + i] = (float) (v * 0.2f * 6.894757f);
                 }
             }
             int[] tempDids = {0x3408, 0x3409, 0x340A, 0x340B};
@@ -462,7 +464,7 @@ final class ObdManager {
                 Integer v = query22Int(rx, out, String.format(Locale.US, "%04X",
                         tempDids[i]));
                 if (v != null) {
-                    values[17 + i] = (float) (v - 40);
+                    values[17 + i] = (float) (v * 0.65f - 40f);
                 }
             }
 
