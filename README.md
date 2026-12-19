@@ -1,8 +1,8 @@
 # PhoneHUD：闲置手机变身车载 HUD
 
-> 3.5.33 正式版 · 把吃灰的 Android 手机变成一块车载抬头显示：车速、导航、红绿灯读秒、前方路况，一屏显示。
+> 3.5.34 正式版 · 把吃灰的 Android 手机变成一块车载抬头显示：车速、导航、红绿灯读秒、前方路况，一屏显示。
 
-[![Release](https://img.shields.io/badge/release-3.5.33-3AE2FF)](https://github.com/ml3595541/phonehud/tree/main/release)
+[![Release](https://img.shields.io/badge/release-3.5.34-3AE2FF)](https://github.com/ml3595541/phonehud/tree/main/release)
 [![Android](https://img.shields.io/badge/Android-7.0%2B-3DDC84)](https://developer.android.com/)
 [![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
@@ -12,9 +12,10 @@
 
 完整更新记录：[CHANGELOG.md](CHANGELOG.md)
 
-## 本次 3.5.33 更新
+## 本次 3.5.34 更新
 
-- HUD 胎压面板：竖置简易底盘，四轮、前后轴、中央车身、传动轴和差速器；
+- HUD 胎压统一按 bar 显示，283 kPa → `2.83 bar`，并增加 `bar` 单位；
+- 胎压面板：竖置简易底盘，四轮、前后轴、中央车身、传动轴和差速器；
 - 去掉“胎压”标题，胎压数字放大到 38px，放在四个轮胎外侧；
 - 中央车身缩小一半，传动轴仍保持连接；
 - 左侧里程/用时、右侧胎压/剩余油量各 15 秒轮换；
@@ -181,7 +182,7 @@ Release 里附带最新魔改包：
 
 从仓库 [release/](release/) 下载：
 
-- [PhoneHUD-3.5.33.apk](release/PhoneHUD-3.5.33.apk) → 手机
+- [PhoneHUD-3.5.34.apk](release/PhoneHUD-3.5.34.apk) → 手机
 - [CarBridge-3.5.30.apk](release/CarBridge-3.5.30.apk) → 车机
 - [高德车机版9.5红绿灯巡航v3版](https://github.com/ml3595541/phonehud/releases/download/v3.0.0/Amap-9.5-CruiseLights-v3.apk)（巡航红绿灯多方向，需卸载原猴哥包）
 - [热点模块 PhoneHUD-Hotspot-WorkingCycle](https://github.com/ml3595541/phonehud/releases/download/v3.5.7/PhoneHUD-Hotspot-WorkingCycle.zip)（Magisk，开机自动热点；SSID `SnownyCC`，密码 `28542874`）
@@ -189,7 +190,7 @@ Release 里附带最新魔改包：
 或：
 
 ```bash
-adb install -r release/PhoneHUD-3.5.33.apk
+adb install -r release/PhoneHUD-3.5.34.apk
 adb install -r release/CarBridge-3.5.30.apk
 ```
 

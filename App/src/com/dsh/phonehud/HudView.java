@@ -675,10 +675,6 @@ public class HudView extends View {
             return;
         }
         // 竖置简易底盘：车身/传动轴/后桥 + 四轮；胎压数字在轮胎外侧。
-        setText(pMono, 38f, WHITE, Paint.Align.CENTER);
-        Paint.FontMetrics fm = pMono.getFontMetrics();
-        float labelBaselineOffset = -(fm.ascent + fm.descent) / 2f;
-
         pFill.setColor(0xFF0F1D27);
         rect.set(x + 161f, 860f, x + 205f, 920f);
         c.drawRoundRect(rect, 10f, 10f, pFill);
@@ -705,10 +701,10 @@ public class HudView extends View {
         drawTire(c, x + 102f, 970f, state.obdTpmsKpa[2]);
         drawTire(c, x + 228f, 970f, state.obdTpmsKpa[3]);
 
-        drawTireLabel(c, x - 20f, 861f, state.obdTpmsKpa[0], labelBaselineOffset);
-        drawTireLabel(c, x + 286f, 861f, state.obdTpmsKpa[1], labelBaselineOffset);
-        drawTireLabel(c, x - 20f, 981f, state.obdTpmsKpa[2], labelBaselineOffset);
-        drawTireLabel(c, x + 286f, 981f, state.obdTpmsKpa[3], labelBaselineOffset);
+        drawTireLabel(c, x - 20f, 855f, state.obdTpmsKpa[0]);
+        drawTireLabel(c, x + 286f, 855f, state.obdTpmsKpa[1]);
+        drawTireLabel(c, x - 20f, 975f, state.obdTpmsKpa[2]);
+        drawTireLabel(c, x + 286f, 975f, state.obdTpmsKpa[3]);
     }
 
     private void drawTire(Canvas c, float x, float y, float kpa) {
@@ -726,18 +722,24 @@ public class HudView extends View {
         }
     }
 
-    private void drawTireLabel(Canvas c, float x, float y, float kpa, float baselineOffset) {
+    private void drawTireLabel(Canvas c, float x, float y, float kpa) {
+        // 桥接发送 kPa；HUD 统一换算为 bar 显示（283 kPa = 2.83 bar）。
         float bar = kpa / 100f;
         int color = tireColor(bar);
         pFill.setColor(0xF2070E14);
-        rect.set(x, y, x + 100f, y + 48f);
+        rect.set(x, y, x + 100f, y + 60f);
         c.drawRoundRect(rect, 12f, 12f, pFill);
         pStroke.setColor(color);
         pStroke.setStrokeWidth(2f);
         c.drawRoundRect(rect, 12f, 12f, pStroke);
+
         setText(pMono, 38f, WHITE, Paint.Align.CENTER);
+        Paint.FontMetrics fm = pMono.getFontMetrics();
         c.drawText(String.format(Locale.US, "%.2f", bar),
-                x + 50f, y + 24f + baselineOffset, pMono);
+                x + 50f, y + 23f - (fm.ascent + fm.descent) / 2f, pMono);
+        setText(pText, 16f, MUTED, Paint.Align.CENTER);
+        Paint.FontMetrics ufm = pText.getFontMetrics();
+        c.drawText("bar", x + 50f, y + 47f - (ufm.ascent + ufm.descent) / 2f, pText);
     }
 
     private int tireColor(float bar) {
