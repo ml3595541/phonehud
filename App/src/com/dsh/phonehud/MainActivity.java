@@ -17,6 +17,7 @@ import android.content.SharedPreferences;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.database.Cursor;
+import android.graphics.drawable.GradientDrawable;
 import android.net.wifi.WifiManager;
 import android.net.Uri;
 import android.os.BatteryManager;
@@ -74,6 +75,18 @@ public class MainActivity extends Activity implements HudView.Listener {
     private static final int NAV_VENDOR_AUTO = 0;
     private static final int NAV_VENDOR_AMAP = 1;
     private static final int NAV_VENDOR_HOUGE = 2;
+    private static final String[] SETTINGS_PAGE_TITLES = {
+            "显示", "数据源", "校准", "启动与电源", "权限", "日志", "维护"
+    };
+    private static final String[] SETTINGS_PAGE_SUBS = {
+            "镜像、调试显示与 HUD 预览",
+            "接入方式、导航来源与连接",
+            "红绿灯读秒与 OBD 车速补偿",
+            "开机启动、自动熄屏与设备权限",
+            "定位、蓝牙、悬浮窗与更新安装",
+            "HUD 日志获取、文件夹与分享",
+            "导出、更新、诊断与版本"
+    };
 
     private HudState state;
     private HudView hud;
@@ -112,6 +125,31 @@ public class MainActivity extends Activity implements HudView.Listener {
     private TextView hudLogStatus;
     private Button hudLogShareButton;
     private boolean hudLogEnablePick;
+    private SettingsPageHost settingsPages;
+    private ScrollView settingsScroll;
+    private TextView settingsPageTitle;
+    private TextView settingsPageSub;
+    private final TextView[] settingsNavItems = new TextView[7];
+
+    private class SettingsPageHost extends LinearLayout {
+        final LinearLayout[] pages = new LinearLayout[7];
+        int current;
+
+        SettingsPageHost(Context context) {
+            super(context);
+            for (int i = 0; i < pages.length; i++) {
+                LinearLayout page = new LinearLayout(context);
+                page.setOrientation(LinearLayout.VERTICAL);
+                page.setPadding(dp(4), dp(8), dp(4), dp(16));
+                pages[i] = page;
+            }
+        }
+
+        @Override
+        public void addView(View child) {
+            pages[current].addView(child);
+        }
+    }
 
     private final Runnable ticker = new Runnable() {
         @Override
@@ -949,44 +987,164 @@ public class MainActivity extends Activity implements HudView.Listener {
         });
     }
 
-    private void showSettings() {
-        int pad = dp(20);
-        LinearLayout box = new LinearLayout(this);
-        box.setOrientation(LinearLayout.VERTICAL);
-        box.setPadding(pad, pad, pad, pad);
-        ScrollView scroll = new ScrollView(this);
-        scroll.setFillViewport(true);
-        scroll.setBackgroundColor(0xFF04070B);
-        box.setBackgroundColor(0xFF04070B);
-        scroll.addView(box);
+    private LinearLayout buildSettingsSidebar(final AlertDialog[] dialogRef) {
+        LinearLayout side = new LinearLayout(this);
+        side.setOrientation(LinearLayout.VERTICAL);
+        side.setPadding(dp(10), dp(14), dp(10), dp(12));
+        side.setBackgroundColor(0xFF060C12);
 
-        final AlertDialog[] dialogRef = new AlertDialog[1];
-        LinearLayout header = new LinearLayout(this);
-        header.setOrientation(LinearLayout.HORIZONTAL);
-        header.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        TextView kicker = new TextView(this);
+        kicker.setText("PHONE HUD");
+        kicker.setTextSize(10f);
+        kicker.setTextColor(0xFF3AE2FF);
+        kicker.setTypeface(android.graphics.Typeface.MONOSPACE);
+        kicker.setPadding(dp(8), 0, 0, 0);
+        side.addView(kicker);
 
-        Button home = new Button(this);
-        home.setText("← 主页");
-        home.setTextColor(0xFF3AE2FF);
-        home.setTextSize(14f);
-        home.setBackgroundColor(0xFF0B1620);
-        home.setOnClickListener(new View.OnClickListener() {
+        TextView brand = new TextView(this);
+        brand.setText("设置");
+        brand.setTextSize(23f);
+        brand.setTextColor(0xFFECF6FF);
+        brand.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        brand.setPadding(dp(8), dp(2), 0, 0);
+        side.addView(brand);
+
+        TextView version = new TextView(this);
+        version.setText("3.5.37");
+        version.setTextSize(11f);
+        version.setTextColor(0xFF586C80);
+        version.setTypeface(android.graphics.Typeface.MONOSPACE);
+        version.setPadding(dp(8), dp(2), 0, dp(12));
+        side.addView(version);
+
+        View line = new View(this);
+        line.setBackgroundColor(0x552A5366);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(1));
+        lp.bottomMargin = dp(8);
+        side.addView(line, lp);
+
+        ScrollView navScroll = new ScrollView(this);
+        navScroll.setVerticalScrollBarEnabled(true);
+        navScroll.setScrollbarFadingEnabled(false);
+        navScroll.setFillViewport(false);
+        LinearLayout navList = new LinearLayout(this);
+        navList.setOrientation(LinearLayout.VERTICAL);
+        for (int i = 0; i < SETTINGS_PAGE_TITLES.length; i++) {
+            final int index = i;
+            TextView item = new TextView(this);
+            item.setText(SETTINGS_PAGE_TITLES[i]);
+            item.setTextSize(16f);
+            item.setTextColor(0xFF7E94A8);
+            item.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            item.setPadding(dp(16), 0, dp(8), 0);
+            item.setClickable(true);
+            item.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    showSettingsPage(index);
+                }
+            });
+            LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, dp(46));
+            ip.bottomMargin = dp(4);
+            settingsNavItems[i] = item;
+            navList.addView(item, ip);
+        }
+        navScroll.addView(navList, new ScrollView.LayoutParams(
+                ScrollView.LayoutParams.MATCH_PARENT, ScrollView.LayoutParams.WRAP_CONTENT));
+        side.addView(navScroll, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
+
+        Button back = new Button(this);
+        back.setText("← 返回 HUD");
+        back.setTextColor(0xFF3AE2FF);
+        back.setTextSize(13f);
+        back.setBackgroundColor(0xFF0B1620);
+        back.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                if (dialogRef[0] != null) {
-                    dialogRef[0].dismiss();
-                }
+                if (dialogRef[0] != null) dialogRef[0].dismiss();
             }
         });
-        header.addView(home);
+        side.addView(back, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(44)));
+        return side;
+    }
 
-        TextView pageTitle = new TextView(this);
-        pageTitle.setText("  设置 / SETTINGS");
-        pageTitle.setTextColor(0xFFECF6FF);
-        pageTitle.setTextSize(20f);
-        pageTitle.setTypeface(null, android.graphics.Typeface.BOLD);
-        header.addView(pageTitle);
-        box.addView(header);
+    private void showSettingsPage(int index) {
+        if (settingsPages == null || settingsScroll == null) return;
+        index = Math.max(0, Math.min(SETTINGS_PAGE_TITLES.length - 1, index));
+        settingsScroll.removeAllViews();
+        settingsScroll.addView(settingsPages.pages[index], new ScrollView.LayoutParams(
+                ScrollView.LayoutParams.MATCH_PARENT, ScrollView.LayoutParams.WRAP_CONTENT));
+        settingsScroll.scrollTo(0, 0);
+        if (settingsPageTitle != null) settingsPageTitle.setText(SETTINGS_PAGE_TITLES[index]);
+        if (settingsPageSub != null) settingsPageSub.setText(SETTINGS_PAGE_SUBS[index]);
+        for (int i = 0; i < settingsNavItems.length; i++) {
+            boolean active = i == index;
+            TextView item = settingsNavItems[i];
+            if (item == null) continue;
+            item.setTextColor(active ? 0xFFECF6FF : 0xFF7E94A8);
+            item.setBackground(active ? pillBackground() : null);
+        }
+    }
+
+    private GradientDrawable pillBackground() {
+        GradientDrawable g = new GradientDrawable();
+        g.setColor(0xFF0A2530);
+        g.setCornerRadius(dp(10));
+        g.setStroke(dp(1), 0xFF1E4D5E);
+        return g;
+    }
+
+    private void showSettings() {
+        final AlertDialog[] dialogRef = new AlertDialog[1];
+        SettingsPageHost box = new SettingsPageHost(this);
+        settingsPages = box;
+
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.HORIZONTAL);
+        root.setBackgroundColor(0xFF04070B);
+        root.addView(buildSettingsSidebar(dialogRef), new LinearLayout.LayoutParams(
+                dp(196), LinearLayout.LayoutParams.MATCH_PARENT));
+
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.setPadding(dp(18), 0, dp(18), 0);
+        root.addView(content, new LinearLayout.LayoutParams(
+                0, LinearLayout.LayoutParams.MATCH_PARENT, 1f));
+
+        TextView kicker = new TextView(this);
+        kicker.setText("PHONE HUD // SETTINGS");
+        kicker.setTextColor(0xFF3AE2FF);
+        kicker.setTextSize(10f);
+        kicker.setTypeface(android.graphics.Typeface.MONOSPACE);
+        content.addView(kicker);
+
+        settingsPageTitle = new TextView(this);
+        settingsPageTitle.setTextSize(26f);
+        settingsPageTitle.setTextColor(0xFFECF6FF);
+        settingsPageTitle.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        content.addView(settingsPageTitle);
+
+        settingsPageSub = new TextView(this);
+        settingsPageSub.setTextSize(12f);
+        settingsPageSub.setTextColor(0xFF7E94A8);
+        settingsPageSub.setPadding(0, 0, 0, dp(8));
+        content.addView(settingsPageSub);
+
+        View divider = new View(this);
+        divider.setBackgroundColor(0xFF1C3A4A);
+        content.addView(divider, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(1)));
+
+        settingsScroll = new ScrollView(this);
+        settingsScroll.setFillViewport(true);
+        settingsScroll.setVerticalScrollBarEnabled(true);
+        settingsScroll.setBackgroundColor(0xFF04070B);
+        content.addView(settingsScroll, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
 
         Button crashTop = new Button(this);
         crashTop.setText("崩溃 / 闪退日志（点此查看/分享）");
@@ -997,6 +1155,7 @@ public class MainActivity extends Activity implements HudView.Listener {
                 showCrashLog();
             }
         });
+        box.current = 5;
         box.addView(crashTop);
 
         TextView sectionLog = new TextView(this);
@@ -1077,6 +1236,7 @@ public class MainActivity extends Activity implements HudView.Listener {
         sectionDisplay.setTextColor(0xFF3AE2FF);
         sectionDisplay.setTextSize(14f);
         sectionDisplay.setPadding(0, dp(14), 0, dp(2));
+        box.current = 0;
         box.addView(sectionDisplay);
 
         CheckBox mirror = new CheckBox(this);
@@ -1158,6 +1318,7 @@ public class MainActivity extends Activity implements HudView.Listener {
         navVendorTitle.setTextColor(0xFF3AE2FF);
         navVendorTitle.setTextSize(14f);
         navVendorTitle.setPadding(0, dp(12), 0, dp(2));
+        box.current = 1;
         box.addView(navVendorTitle);
 
         RadioGroup navVendorGroup = new RadioGroup(this);
@@ -1197,6 +1358,7 @@ public class MainActivity extends Activity implements HudView.Listener {
                 prefs.edit().putInt("navVendor", navVendor).apply();
             }
         });
+        box.current = 1;
         box.addView(navVendorGroup);
 
         CheckBox lightDebug = new CheckBox(this);
@@ -1212,12 +1374,14 @@ public class MainActivity extends Activity implements HudView.Listener {
                 hud.invalidate();
             }
         });
+        box.current = 0;
         box.addView(lightDebug);
 
         TextView lightOffsetLabel = new TextView(this);
         lightOffsetLabel.setTextColor(0xFFECF6FF);
         lightOffsetLabel.setTextSize(14f);
         lightOffsetLabel.setText("红绿灯补偿：" + signedSeconds(state.lightOffsetSec));
+        box.current = 2;
         box.addView(lightOffsetLabel);
 
         android.widget.SeekBar lightOffsetBar = new android.widget.SeekBar(this);
@@ -1236,6 +1400,7 @@ public class MainActivity extends Activity implements HudView.Listener {
             @Override public void onStartTrackingTouch(android.widget.SeekBar seekBar) { }
             @Override public void onStopTrackingTouch(android.widget.SeekBar seekBar) { }
         });
+        box.current = 2;
         box.addView(lightOffsetBar);
 
         TextView speedCompTitle = new TextView(this);
@@ -1243,12 +1408,14 @@ public class MainActivity extends Activity implements HudView.Listener {
         speedCompTitle.setTextColor(0xFF3AE2FF);
         speedCompTitle.setTextSize(14f);
         speedCompTitle.setPadding(0, dp(14), 0, dp(2));
+        box.current = 2;
         box.addView(speedCompTitle);
 
         TextView speedCompNote = new TextView(this);
         speedCompNote.setText("仅作用于 OBD 表显；边界值 30/60/90/120 归入前一档；平均油耗仍用原始车速。");
         speedCompNote.setTextColor(0xFF7E94A8);
         speedCompNote.setTextSize(12f);
+        box.current = 2;
         box.addView(speedCompNote);
 
         String[] speedRanges = {"10-30", "30-60", "60-90", "90-120", "120-150"};
@@ -1258,6 +1425,7 @@ public class MainActivity extends Activity implements HudView.Listener {
             label.setText("  " + speedRanges[i] + " km/h：" + signedKmh(speedComp[i]));
             label.setTextColor(0xFFECF6FF);
             label.setTextSize(14f);
+            box.current = 2;
             box.addView(label);
 
             android.widget.SeekBar bar = new android.widget.SeekBar(this);
@@ -1277,6 +1445,7 @@ public class MainActivity extends Activity implements HudView.Listener {
                 @Override public void onStartTrackingTouch(android.widget.SeekBar seekBar) { }
                 @Override public void onStopTrackingTouch(android.widget.SeekBar seekBar) { }
             });
+            box.current = 2;
             box.addView(bar);
         }
 
@@ -1375,6 +1544,7 @@ public class MainActivity extends Activity implements HudView.Listener {
             }
         });
 
+        box.current = 0;
         box.addView(mirror);
 
         TextView sectionBoot = new TextView(this);
@@ -1382,7 +1552,9 @@ public class MainActivity extends Activity implements HudView.Listener {
         sectionBoot.setTextColor(0xFF3AE2FF);
         sectionBoot.setTextSize(14f);
         sectionBoot.setPadding(0, dp(14), 0, dp(2));
+        box.current = 3;
         box.addView(sectionBoot);
+        box.current = 3;
         box.addView(bootStart);
 
         TextView bootNote = new TextView(this);
@@ -1390,6 +1562,7 @@ public class MainActivity extends Activity implements HudView.Listener {
         bootNote.setTextColor(0xFF7E94A8);
         bootNote.setTextSize(12f);
         bootNote.setPadding(0, 0, 0, dp(6));
+        box.current = 3;
         box.addView(bootNote);
 
         Button overlay = new Button(this);
@@ -1408,6 +1581,7 @@ public class MainActivity extends Activity implements HudView.Listener {
                 }
             }
         });
+        box.current = 4;
         box.addView(overlay);
 
         Button locPerm = new Button(this);
@@ -1426,6 +1600,7 @@ public class MainActivity extends Activity implements HudView.Listener {
                 }, REQ_LOCATION);
             }
         });
+        box.current = 4;
         box.addView(locPerm);
 
         Button btPerm = new Button(this);
@@ -1446,6 +1621,7 @@ public class MainActivity extends Activity implements HudView.Listener {
                 }
             }
         });
+        box.current = 4;
         box.addView(btPerm);
 
         TextView sectionPower = new TextView(this);
@@ -1453,6 +1629,7 @@ public class MainActivity extends Activity implements HudView.Listener {
         sectionPower.setTextColor(0xFF3AE2FF);
         sectionPower.setTextSize(14f);
         sectionPower.setPadding(0, dp(14), 0, dp(2));
+        box.current = 3;
         box.addView(sectionPower);
 
         CheckBox screenOff = new CheckBox(this);
@@ -1466,6 +1643,7 @@ public class MainActivity extends Activity implements HudView.Listener {
                 prefs.edit().putBoolean("screenOff", isChecked).apply();
             }
         });
+        box.current = 3;
         box.addView(screenOff);
 
         LinearLayout delayRow = new LinearLayout(this);
@@ -1502,6 +1680,7 @@ public class MainActivity extends Activity implements HudView.Listener {
             }
         });
         delayRow.addView(delaySpinner);
+        box.current = 3;
         box.addView(delayRow);
 
         Button admin = new Button(this);
@@ -1525,6 +1704,7 @@ public class MainActivity extends Activity implements HudView.Listener {
                 }
             }
         });
+        box.current = 4;
         box.addView(admin);
 
         TextView sectionSource = new TextView(this);
@@ -1532,13 +1712,21 @@ public class MainActivity extends Activity implements HudView.Listener {
         sectionSource.setTextColor(0xFF3AE2FF);
         sectionSource.setTextSize(14f);
         sectionSource.setPadding(0, dp(14), 0, dp(2));
+        box.current = 1;
         box.addView(sectionSource);
+        box.current = 1;
         box.addView(sourceGroup);
+        box.current = 1;
         box.addView(demoSpeed);
+        box.current = 1;
         box.addView(btPick);
+        box.current = 1;
         box.addView(wifiPick);
+        box.current = 6;
         box.addView(export);
+        box.current = 6;
         box.addView(next);
+        box.current = 6;
         box.addView(note);
 
         String laneData = state.lastLaneData == null ? "" : state.lastLaneData;
@@ -1550,11 +1738,27 @@ public class MainActivity extends Activity implements HudView.Listener {
         laneNote.setTextColor(0xFF6E8496);
         laneNote.setTextSize(11f);
         laneNote.setPadding(0, dp(8), 0, 0);
+        box.current = 6;
         box.addView(laneNote);
+
+        TextView sectionAbout = new TextView(this);
+        sectionAbout.setText("关于");
+        sectionAbout.setTextColor(0xFF3AE2FF);
+        sectionAbout.setTextSize(14f);
+        sectionAbout.setPadding(0, dp(14), 0, dp(2));
+        box.current = 6;
+        box.addView(sectionAbout);
+
+        TextView about = new TextView(this);
+        about.setText("PhoneHUD 3.5.37\nHUD 更新接收：19802（等待 CarBridge 推送）");
+        about.setTextColor(0xFFB8D8E8);
+        about.setTextSize(14f);
+        box.current = 6;
+        box.addView(about);
 
         AlertDialog dialog = new AlertDialog.Builder(this,
                 android.R.style.Theme_Material_NoActionBar_Fullscreen)
-                .setView(scroll)
+                .setView(root)
                 .create();
         dialogRef[0] = dialog;
         dialog.setOnDismissListener(new android.content.DialogInterface.OnDismissListener() {
@@ -1564,6 +1768,7 @@ public class MainActivity extends Activity implements HudView.Listener {
             }
         });
         dialog.show();
+        showSettingsPage(0);
         Window window = dialog.getWindow();
         if (window != null) {
             window.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0xFF04070B));
