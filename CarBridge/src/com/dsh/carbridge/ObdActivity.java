@@ -465,8 +465,8 @@ public class ObdActivity extends Activity {
     private void pollLoop() {
         BluetoothSocket s = null;
         try {
-            BluetoothAdapter a = BluetoothAdapter.getDefaultAdapter();
-            if (a != null) a.cancelDiscovery();
+            // 只连接已配对设备；不要调用 cancelDiscovery()，
+            // Android 12+ 它需要 BLUETOOTH_SCAN，未申请会抛 SecurityException。
             s = device.createRfcommSocketToServiceRecord(SPP_UUID);
             socket = s;
             s.connect();

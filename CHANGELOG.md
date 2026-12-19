@@ -1,3 +1,11 @@
+## 3.5.7 — 2026-12-19
+
+- 修复 OBD 连接 `SecurityException`：
+  - Android 12+ 的 `BluetoothAdapter.cancelDiscovery()` 需要 `BLUETOOTH_SCAN`；
+  - OBD 连接不再调用 `cancelDiscovery()`，只用已配对设备 SPP；
+- HUD 蓝牙源同样移除无权限的 `cancelDiscovery()` 调用；
+- HUD 与 CarBridge 统一为 3.5.7。
+
 ## 3.5.6 — 2026-12-18
 
 ### 转速表

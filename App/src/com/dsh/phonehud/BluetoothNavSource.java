@@ -99,7 +99,7 @@ public class BluetoothNavSource {
                 BluetoothDevice device = adapter.getRemoteDevice(mac);
                 client = device.createRfcommSocketToServiceRecord(UUID_SPP);
                 try {
-                    adapter.cancelDiscovery();
+                    // 不做扫描；取消扫描在 Android 12+ 需要 BLUETOOTH_SCAN
                 } catch (Throwable ignored) {
                 }
                 Log.d(TAG, "connecting " + mac);
