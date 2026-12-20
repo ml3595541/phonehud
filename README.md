@@ -1,8 +1,8 @@
 # PhoneHUD：闲置手机变身车载 HUD
 
-> 4.0.0 正式版 · 把吃灰的 Android 手机变成一块车载抬头显示：车速、导航、红绿灯读秒、前方路况，一屏显示。
+> 4.0.1 正式版 · 把吃灰的 Android 手机变成一块车载抬头显示：车速、导航、红绿灯读秒、前方路况，一屏显示。
 
-[![Release](https://img.shields.io/badge/release-4.0.0-3AE2FF)](https://github.com/ml3595541/phonehud/tree/main/release)
+[![Release](https://img.shields.io/badge/release-4.0.1-3AE2FF)](https://github.com/ml3595541/phonehud/tree/main/release)
 [![Android](https://img.shields.io/badge/Android-7.0%2B-3DDC84)](https://developer.android.com/)
 [![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
@@ -18,9 +18,10 @@ HUD 更新包推送说明：[docs/HUD_UPDATE.md](docs/HUD_UPDATE.md)
 
 HUD 日志分享说明：[docs/HUD_LOG_SHARE.md](docs/HUD_LOG_SHARE.md)
 
-## 本次 4.0.0 更新
+## 本次 4.0.1 更新
 
-- 版本升级为 **4.0.0**，整合 3.5.x 的功能；
+- HUD 主刷新 tick 从 100ms 调整为 **16ms**（约 60Hz），实机需关注 CPU/发热/耗电；
+- 版本升级为 **4.0.1**，整合 3.5.x 的功能；
 - HUD 设置页改为**七页分类导航**：显示 / 数据源 / 校准 / 启动与电源 / 权限 / 日志 / 维护；
 - HUD 新增日志获取开关、日志文件夹选择、日志分享；
 - HUD 日志名为 `PhoneHUD-*.log`，桥接端自身日志为 `CarBridge-*.log`；
@@ -190,7 +191,7 @@ Release 里附带最新魔改包：
 
 从仓库 [release/](release/) 下载：
 
-- [PhoneHUD-4.0.0.apk](release/PhoneHUD-4.0.0.apk) → 手机
+- [PhoneHUD-4.0.1.apk](release/PhoneHUD-4.0.1.apk) → 手机
 - [CarBridge-4.0.0.apk](release/CarBridge-4.0.0.apk) → 车机
 - [高德车机版9.5红绿灯巡航v3版](https://github.com/ml3595541/phonehud/releases/download/v3.0.0/Amap-9.5-CruiseLights-v3.apk)（巡航红绿灯多方向，需卸载原猴哥包）
 - [热点模块 PhoneHUD-Hotspot-WorkingCycle](https://github.com/ml3595541/phonehud/releases/download/v3.5.7/PhoneHUD-Hotspot-WorkingCycle.zip)（Magisk，开机自动热点；SSID `SnownyCC`，密码 `28542874`）
@@ -198,7 +199,7 @@ Release 里附带最新魔改包：
 或：
 
 ```bash
-adb install -r release/PhoneHUD-4.0.0.apk
+adb install -r release/PhoneHUD-4.0.1.apk
 adb install -r release/CarBridge-4.0.0.apk
 ```
 

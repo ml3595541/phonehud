@@ -156,7 +156,7 @@ public class MainActivity extends Activity implements HudView.Listener {
         public void run() {
             long now = System.currentTimeMillis();
             if (lastTick == 0L) {
-                lastTick = now - 100L;
+                lastTick = now - 16L;
             }
             float dt = Math.min(0.25f, (now - lastTick) / 1000f);
             lastTick = now;
@@ -257,7 +257,7 @@ public class MainActivity extends Activity implements HudView.Listener {
 
             checkScreenPolicy();
             hud.invalidate();
-            handler.postDelayed(this, 100L);
+            handler.postDelayed(this, 16L);
         }
     };
 
@@ -1010,7 +1010,7 @@ public class MainActivity extends Activity implements HudView.Listener {
         side.addView(brand);
 
         TextView version = new TextView(this);
-        version.setText("4.0.0");
+        version.setText("4.0.1");
         version.setTextSize(11f);
         version.setTextColor(0xFF586C80);
         version.setTypeface(android.graphics.Typeface.MONOSPACE);
@@ -1750,7 +1750,7 @@ public class MainActivity extends Activity implements HudView.Listener {
         box.addView(sectionAbout);
 
         TextView about = new TextView(this);
-        about.setText("PhoneHUD 4.0.0\nHUD 更新接收：19802（等待 CarBridge 推送）");
+        about.setText("PhoneHUD 4.0.1\nHUD 更新接收：19802（等待 CarBridge 推送）");
         about.setTextColor(0xFFB8D8E8);
         about.setTextSize(14f);
         box.current = 6;
